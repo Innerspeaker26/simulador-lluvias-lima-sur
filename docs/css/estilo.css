@@ -37,7 +37,8 @@ html,body{height:100%;margin:0;background:var(--scene);color:var(--ink);font-fam
 .pill.seco{background:var(--warn-soft);color:var(--warn)}
 .pill.pausa{background:#eceff1;color:var(--muted)}
 
-#panel{position:fixed;left:16px;bottom:16px;width:300px;max-height:calc(100% - 150px);overflow:auto;padding:14px}
+/* --bajo-titulo: borde inferior del título (lo mide app.js); el panel crece hacia arriba solo hasta ahí */
+#panel{position:fixed;left:16px;bottom:16px;width:300px;max-height:calc(100% - var(--bajo-titulo, 150px) - 16px);overflow:auto;padding:14px}
 #panel.closed .body{display:none}
 #panel .head{display:flex;align-items:center;gap:8px}
 #panel:not(.closed) .head{margin-bottom:12px}

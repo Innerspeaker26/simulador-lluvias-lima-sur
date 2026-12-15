@@ -80,6 +80,9 @@ async function main() {
   $('nb').textContent = fmt(meta.n_edificios);
   $('zr').textContent = `${Math.round(meta.zmin)} a ${Math.round(meta.zmax)} m s.n.m.`;
   $('cred').textContent = meta.creditos;
+  // el alto del título cambia con el texto y el ancho de la ventana: el panel de controles no debe taparlo
+  const bajoTitulo = () => { const t = $('title'); document.documentElement.style.setProperty('--bajo-titulo', `${t.offsetTop + t.offsetHeight + 10}px`); };
+  new ResizeObserver(bajoTitulo).observe($('title')); bajoTitulo();
 
   // Rejillas
   const u16 = new Uint16Array(dtmB), z = new Float32Array(N);
