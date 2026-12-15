@@ -117,7 +117,7 @@ python python/cenepred_capas.py <ruta>/manzanas_inei_2025.gpkg      # capas del 
 
 ## Pasos a desnivel grabados en el terreno
 
-El GEM-15 de 15 m promedia la zanja de un bypass con sus muros y veredas, así que el agua no se junta ahí. `python/grabar_bypass.py` graba cada bypass como un valle cerrado y guarda las celdas en `docs/data/lima-sur/bypass_grabado.json`. El visor lo aplica al cargar; con `?bypass=0` se usa el terreno original.
+El GEM-15 de 15 m promedia la zanja de un bypass con sus muros y veredas, así que el agua no se junta ahí. `python/grabar_bypass.py` graba cada bypass como un valle cerrado y guarda las celdas en `docs/data/lima-sur/bypass_grabado.json`. El visor lo aplica al cargar y dibuja encima el puente (tablero, barandas y columnas), solo visual: el modelo hidráulico no lo ve y el agua pasa por debajo. Con `?bypass=0` se usa el terreno original, sin puentes.
 
 - Datos del usuario: altura de los pilares del puente (desde el punto más bajo de la vía de abajo) y ancho de la vía de abajo. VES (Velasco Alvarado bajo Separadora Industrial): 4 m y 15 m. VMT (Pachacútec bajo el óvalo 26 de Noviembre): 3,8 m y 15 m. SJM (Pumacahua / Panamericana Sur) queda sin grabar hasta tener datos.
 - Fondo = nivel de la vía de arriba en el cruce − 1 m de losa y vigas (supuesto) − altura de pilares. Horizontal bajo la vía de arriba y 5 m a cada lado.

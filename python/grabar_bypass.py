@@ -16,7 +16,8 @@ de la vía de abajo; vía de abajo y su ancho. Supuestos: rampa al 5 % y 1 m de 
 La calzada se fija al perfil (baja o rellena) y queda como vía (sin obstáculo de vivienda); los muros solo suben.
 
 Salida: docs/data/<ciudad>/bypass_grabado.json  ({"bypass": [{nombre, ..., "celdas": [[índice, cota], ...], "muros": [...]}]})
-El visor lo aplica al cargar; con ?bypass=0 se carga el terreno original.
+El visor lo aplica al cargar y dibuja el puente encima (solo visual, el agua pasa por debajo);
+con ?bypass=0 se carga el terreno original.
 """
 import json
 import sys
@@ -171,7 +172,10 @@ def main(ciudad="lima-sur"):
                     pendiente_avenida=round(pend, 4), bordes=[round(borde[-1][1], 2), round(borde[1][1], 2)],
                     capacidad_m=round(capacidad[0], 2), capacidad_m3=round(capacidad[1]),
                     cota_original_cruce=round(float(zxy(cx, cy)[0]), 2), cruce_xy=[round(cx, 1), round(cy, 1)],
-                    eje=[round(float(u[0]), 4), round(float(u[1]), 4)], celdas=celdas, muros=muros)
+                    eje=[round(float(u[0]), 4), round(float(u[1]), 4)],
+                    # puente (solo visual en 3D): tablero a lo largo de la vía de arriba, sobre la zanja
+                    eje_arriba=[round(float(v[0]), 4), round(float(v[1]), 4)], tablero_ancho_m=round(2 * medio - 10),
+                    tablero_largo_m=round(2 * (semi + C)), celdas=celdas, muros=muros)
         salida.append(info)
         print(f"{nombre}\n   vía de abajo {abajo} · cruce a {np.hypot(cx - px, cy - py):.0f} m del punto CENEPRED · "
               f"puente {zc:.1f} → fondo {zfondo:.1f} m s.n.m. (terreno actual en el cruce {info['cota_original_cruce']:.1f})\n"

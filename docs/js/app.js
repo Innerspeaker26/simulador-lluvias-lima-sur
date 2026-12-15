@@ -348,6 +348,62 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
+  // Puentes de los bypass grabados: solo visuales (el modelo hidráulico no los ve; el agua pasa por debajo).
+  // Tablero a lo largo de la vía de arriba, barandas y tres filas de columnas: a ambos lados de la vía de
+  // abajo y en su separador central.
+  // -------------------------------------------------------------------------
+  if (datos.bypass && datos.bypass.bypass.length) {
+    const pos = [];
+    // caja con centro (x, y) local (norte arriba), ejes unitarios a y b, largo la, ancho lb, entre las cotas z0 y z1
+    const caja = (x, y, a, la, b, lb, z0, z1) => {
+      const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [
+        x + a[0] * i * la / 2 + b[0] * j * lb / 2 - Wm / 2, Hm / 2 - (y + a[1] * i * la / 2 + b[1] * j * lb / 2)]);
+      const v = (i, zz) => [P[i][0], zz, P[i][1]];
+      const cara = (p, q, r, t) => pos.push(...p, ...q, ...r, ...p, ...r, ...t);
+      cara(v(0, z1), v(1, z1), v(2, z1), v(3, z1)); cara(v(0, z0), v(3, z0), v(2, z0), v(1, z0));
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; cara(v(i, z0), v(j, z0), v(j, z1), v(i, z1)); }
+    };
+    for (const p of datos.bypass.bypass) {
+      if (!p.eje_arriba) continue;
+      const [cx, cy] = p.cruce_xy, u = p.eje, w = p.eje_arriba;
+      const L = p.tablero_largo_m, A = p.tablero_ancho_m, zt = p.puente, zl = p.puente - p.losa_m;
+      caja(cx, cy, w, L, u, A, zl, zt);                                   // tablero
+      for (const j of [-1, 1]) {                                          // barandas
+        const d = j * (A / 2 - 0.15);
+        caja(cx + u[0] * d, cy + u[1] * d, w, L, u, 0.3, zt, zt + 1.1);
+      }
+      const nc = Math.max(2, Math.round((A - 2) / 4) + 1);                // columnas cada ~4 m bajo el tablero
+      for (const t of [-(p.ancho_m / 2 + 0.6), 0, p.ancho_m / 2 + 0.6]) {
+        for (let k = 0; k < nc; k++) {
+          const sa = -A / 2 + 1 + k * (A - 2) / (nc - 1);
+          caja(cx + w[0] * t + u[0] * sa, cy + w[1] * t + u[1] * sa, w, 0.9, u, 0.9, p.fondo - 0.5, zl);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    const puentes = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uExag: U.uExag, uSol: U.uSol, uNiebla: U.uNiebla, uNieblaD: U.uNieblaD, uLuz: U.uLuz },
+      vertexShader: /* glsl */`
+        uniform float uExag; varying vec3 vW;
+        void main(){ vec3 p = vec3(position.x, position.y*uExag, position.z); vW = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uSol; uniform vec3 uNiebla; uniform float uNieblaD, uLuz; varying vec3 vW;
+        void main(){
+          vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+          if (dot(n, cameraPosition - vW) < 0.0) n = -n;
+          vec3 base = abs(n.y) > 0.6 ? vec3(0.62, 0.62, 0.60) : vec3(0.80, 0.79, 0.75);   // asfalto arriba, concreto
+          vec3 col = base * (0.55 + 0.6*max(dot(n, uSol), 0.0)) * uLuz;
+          col = mix(col, uNiebla, 1.0 - exp(-distance(vW, cameraPosition)*uNieblaD));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+      side: THREE.DoubleSide,
+    }));
+    puentes.frustumCulled = false;
+    scene.add(puentes);
+  }
+
+  // -------------------------------------------------------------------------
   // Estado de la simulación y controles
   // -------------------------------------------------------------------------
   const S = { I: 1, dur: 6, loss: 0.5, rio: 0, vel: 12, n: 0.035, pausa: false, t: 0, dt: 2, est: { volumen: 0, max: 0, area10: 0, area50: 0, calles10: 0, calles30: 0 }, lluvia3d: true,
