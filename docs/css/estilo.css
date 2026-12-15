@@ -273,10 +273,5 @@ i.ch.borde{background:transparent;border-width:2.5px;border-style:solid;box-shad
 .m2d-tab td{padding:3px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
 .m2d-tab td small{color:var(--muted);margin-left:3px}
 .m2d-tab tr.tot td{font-weight:600;border-top:1.5px solid var(--muted)}
-.m2d-dist{margin:0 0 6px}
-.m2d-dist .lt{font-size:11px;font-weight:600;margin-bottom:3px}
-#m2dDist{display:flex;flex-wrap:wrap;gap:3px 4px}
-#m2dDist label{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;border:1px solid var(--line);border-radius:12px;padding:1px 7px 1px 4px;cursor:pointer;background:#fff}
-#m2dDist label.off{opacity:.5}
-#m2dDist input{margin:0}
-#m2dDist .todos{font-size:11px;color:var(--accent);border:0;background:none;cursor:pointer;padding:1px 4px}
+.m2d-dist{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;margin:2px 0 6px}
+.m2d-dist select{flex:1;min-width:0;font:inherit;font-weight:400;font-size:12.5px;border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:#fff;color:var(--ink)}

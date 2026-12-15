@@ -18,7 +18,7 @@ Versión del [simulador de lluvias 3D](https://innerspeaker26.github.io/simulado
   - **Barra izquierda (nivel de agua por manzana):**
     - **KPI** *Manzanas inundadas* (10 cm o más, con el % del total de manzanas) y *Conexiones afectadas* (conexiones de agua en esas manzanas, con el % del total y sus unidades de uso).
     - Tabla por nivel de agua con manzanas y conexiones.
-    - **Filtro por distrito**: cambia el KPI, las manzanas pintadas, el clic y el CSV. No toca el filtro de distrito del CENEPRED, que es aparte.
+    - **Filtro por distrito** (desplegable: todos o un distrito a la vez): cambia el KPI, las manzanas pintadas, el clic y el CSV. No toca el filtro de distrito del CENEPRED, que es aparte.
     - La leyenda del contorno de riesgo, «Correr hasta el final», Actualizar, Encuadrar, el mapa base y el CSV por manzana (con conexiones y unidades de uso).
   - **Barra derecha (filtros del CENEPRED):** solo las capas y sus filtros (susceptibilidad, nivel de riesgo y bypass).
   - Mapa base: **gris claro de Esri** (World Light Gray Canvas, sin clave, con nombres hasta el detalle z16). También CARTO Positron, OpenStreetMap, satélite Sentinel-2 o sin fondo. Ninguno usa filtros: las teselas ya vienen en gris. Se reproyectan a la planta UTM 18S con una transformación afín por tesela.

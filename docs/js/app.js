@@ -692,13 +692,13 @@ async function main() {
     const conteo = new Map();
     for (const r of m2d.bloques || []) conteo.set(r.props.distrito, (conteo.get(r.props.distrito) || 0) + 1);
     const lista = [...conteo.keys()].filter(Boolean).sort((a, b) => conteo.get(b) - conteo.get(a));
+    // desplegable: todos los distritos o uno a la vez (los demás quedan en distritosOff)
     const el = $('m2dDist');
-    el.innerHTML = lista.map((d) => `<label><input type="checkbox" value="${d}" checked>${d}</label>`).join('') + '<button class="todos" type="button">todos</button>';
-    el.querySelectorAll('input').forEach((i) => { i.onchange = () => {
-      if (i.checked) m2d.distritosOff.delete(i.value); else m2d.distritosOff.add(i.value);
-      i.parentElement.classList.toggle('off', !i.checked); redibujar();
-    }; });
-    el.querySelector('.todos').onclick = () => { m2d.distritosOff.clear(); el.querySelectorAll('input').forEach((i) => { i.checked = true; i.parentElement.classList.remove('off'); }); redibujar(); };
+    el.innerHTML = '<option value="">Todos los distritos</option>' + lista.map((d) => `<option value="${d}">${d}</option>`).join('');
+    el.onchange = () => {
+      m2d.distritosOff = new Set(el.value ? lista.filter((d) => d !== el.value) : []);
+      redibujar();
+    };
   }
 
   Promise.all([leer('manzanas.geojson'), leer('limite.geojson'), leer('cenepred_riesgo.geojson'), leer('cenepred_bypass.geojson'), leer('conexiones_manzana.json')]).then(async ([mz, gj, rg, bp, cx]) => {
