@@ -1,0 +1,467 @@
+{
+ "ciudad": "Lima Sur",
+ "area_km2": 206.6,
+ "idf": {
+  "punto": [
+   -12.181,
+   -76.937
+  ],
+  "region": "P5",
+  "fracciones_horarias": [
+   0.14,
+   0.28,
+   0.419,
+   0.559,
+   0.676,
+   0.702,
+   0.801,
+   0.915,
+   0.92,
+   0.926,
+   0.931,
+   0.94,
+   0.948,
+   0.955,
+   0.97,
+   0.982,
+   0.985,
+   0.987,
+   0.989,
+   0.991,
+   0.993,
+   0.996,
+   0.998,
+   1
+  ],
+  "parametros": {
+   "actual": {
+    "inferior": {
+     "k": 5.84553,
+     "m": 0.17021,
+     "n": 0.46973
+    },
+    "medio": {
+     "k": 6.24505,
+     "m": 0.18287,
+     "n": 0.46973
+    },
+    "superior": {
+     "k": 6.54344,
+     "m": 0.21467,
+     "n": 0.46973
+    }
+   },
+   "2050": {
+    "inferior": {
+     "k": 5.85541,
+     "m": 0.17021,
+     "n": 0.46973
+    },
+    "medio": {
+     "k": 6.25561,
+     "m": 0.18287,
+     "n": 0.46973
+    },
+    "superior": {
+     "k": 6.5545,
+     "m": 0.21467,
+     "n": 0.46973
+    }
+   }
+  },
+  "p24_mm": {
+   "actual": {
+    "2": [
+     27.1,
+     30.3,
+     34.5
+    ],
+    "5": [
+     34.0,
+     38.0,
+     40.7
+    ],
+    "10": [
+     38.3,
+     41.3,
+     44.8
+    ],
+    "30": [
+     44.2,
+     47.1,
+     54.2
+    ],
+    "50": [
+     49.2,
+     54.1,
+     63.1
+    ],
+    "75": [
+     51.5,
+     57.0,
+     67.8
+    ],
+    "100": [
+     55.0,
+     61.6,
+     75.6
+    ],
+    "200": [
+     62.0,
+     71.1,
+     91.4
+    ],
+    "500": [
+     72.8,
+     85.7,
+     110.2
+    ],
+    "1000": [
+     80.2,
+     96.5,
+     125.6
+    ]
+   },
+   "2050": {
+    "2": [
+     27.1,
+     30.4,
+     34.6
+    ],
+    "5": [
+     34.1,
+     38.0,
+     40.8
+    ],
+    "10": [
+     38.4,
+     41.4,
+     44.9
+    ],
+    "30": [
+     44.3,
+     47.2,
+     54.3
+    ],
+    "50": [
+     49.3,
+     54.2,
+     63.2
+    ],
+    "75": [
+     51.6,
+     57.1,
+     67.9
+    ],
+    "100": [
+     55.1,
+     61.7,
+     75.7
+    ],
+    "200": [
+     62.1,
+     71.2,
+     91.5
+    ],
+    "500": [
+     72.9,
+     85.9,
+     110.4
+    ],
+    "1000": [
+     80.4,
+     96.7,
+     125.8
+    ]
+   }
+  }
+ },
+ "pisco": {
+  "celdas": [
+   [
+    -12.15,
+    -76.95
+   ],
+   [
+    -12.25,
+    -76.95
+   ]
+  ],
+  "normal_anual_mm": 47,
+  "eventos": [
+   {
+    "id": "obs-2026-11-04",
+    "nombre": "Llovizna observada (estación VMT)",
+    "periodo": "4–5 nov 2026",
+    "dias": [
+     {
+      "fecha": "2026-11-04",
+      "mm": 11.7
+     }
+    ],
+    "total_mm": 11.7,
+    "max_dia_mm": 11.7,
+    "paso_h": 1,
+    "mmh": [
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.743,
+     0.13,
+     0.13,
+     0.13,
+     0.13,
+     0.13,
+     0.13,
+     0.13,
+     0.13,
+     0.13,
+     0.13
+    ],
+    "detalle": "11,7 mm en 24 h registrados por la estación de SENAMHI en Villa María del Triunfo: 10,4 mm de llovizna continua entre las 16:00 del 4 y las 06:00 del 5 de noviembre de 2026 (unos 0,7 mm/h) y el resto, más débil, después. Esa noche se inundaron viviendas en Villa El Salvador, el bypass de la av. Pachacútec (VMT) y la av. Los Héroes (SJM)."
+   },
+   {
+    "id": "sonics-1d-P90",
+    "nombre": "Umbral SONICS P90 · 1 día",
+    "periodo": "días con lluvia 1981–2025",
+    "dias": [
+     {
+      "fecha": "",
+      "mm": 0.7
+     }
+    ],
+    "total_mm": 0.7,
+    "max_dia_mm": 0.7,
+    "detalle": "0.7 mm en un día: percentil 90 de los días con lluvia de PISCOp v3.0 (1981–2025) en la zona, el mismo criterio con el que SONICS de SENAMHI fija sus umbrales de lluvia. Se reparte en 24 h con la curva horaria regional de SENAMHI."
+   },
+   {
+    "id": "sonics-1d-P95",
+    "nombre": "Umbral SONICS P95 · 1 día",
+    "periodo": "días con lluvia 1981–2025",
+    "dias": [
+     {
+      "fecha": "",
+      "mm": 1.1
+     }
+    ],
+    "total_mm": 1.1,
+    "max_dia_mm": 1.1,
+    "detalle": "1.1 mm en un día: percentil 95 de los días con lluvia de PISCOp v3.0 (1981–2025) en la zona, el mismo criterio con el que SONICS de SENAMHI fija sus umbrales de lluvia. Se reparte en 24 h con la curva horaria regional de SENAMHI."
+   },
+   {
+    "id": "sonics-1d-P99",
+    "nombre": "Umbral SONICS P99 · 1 día",
+    "periodo": "días con lluvia 1981–2025",
+    "dias": [
+     {
+      "fecha": "",
+      "mm": 2.4
+     }
+    ],
+    "total_mm": 2.4,
+    "max_dia_mm": 2.4,
+    "detalle": "2.4 mm en un día: percentil 99 de los días con lluvia de PISCOp v3.0 (1981–2025) en la zona, el mismo criterio con el que SONICS de SENAMHI fija sus umbrales de lluvia. Se reparte en 24 h con la curva horaria regional de SENAMHI."
+   },
+   {
+    "id": "sonics-5d-P99",
+    "nombre": "Umbral SONICS P99 · 5 días",
+    "periodo": "acumulados de 5 días 1981–2025",
+    "dias": [
+     {
+      "fecha": "",
+      "mm": 1.4
+     },
+     {
+      "fecha": "",
+      "mm": 1.4
+     },
+     {
+      "fecha": "",
+      "mm": 1.4
+     },
+     {
+      "fecha": "",
+      "mm": 1.4
+     },
+     {
+      "fecha": "",
+      "mm": 1.4
+     }
+    ],
+    "total_mm": 7.0,
+    "max_dia_mm": 1.4,
+    "detalle": "7.0 mm en 5 días (percentil 99 de los acumulados de 5 días con lluvia, PISCOp v3.0), repartidos por igual. Son 120 h simuladas: sube la velocidad."
+   },
+   {
+    "id": "ref-1970",
+    "nombre": "Lluvia de 1970 (referencia SENAMHI)",
+    "periodo": "1970",
+    "dias": [
+     {
+      "fecha": "",
+      "mm": 17.0
+     }
+    ],
+    "total_mm": 17.0,
+    "max_dia_mm": 17.0,
+    "detalle": "17 mm, la lluvia de 1970 que SENAMHI usa como referencia para Lima. Se supone en un día, repartida con la curva horaria regional."
+   },
+   {
+    "id": "ref-2027",
+    "nombre": "Episodio posible verano 2027 (SENAMHI)",
+    "periodo": "pronóstico",
+    "dias": [
+     {
+      "fecha": "",
+      "mm": 20.0
+     }
+    ],
+    "total_mm": 20.0,
+    "max_dia_mm": 20.0,
+    "detalle": "20 mm en un día: el acumulado que SENAMHI considera posible en un episodio del verano 2027 con El Niño costero."
+   },
+   {
+    "id": "nino-1982-83",
+    "nombre": "El Niño 1982‑83",
+    "periodo": "13–15 may 1983",
+    "dias": [
+     {
+      "fecha": "1983-05-13",
+      "mm": 1.1
+     },
+     {
+      "fecha": "1983-05-14",
+      "mm": 0.4
+     },
+     {
+      "fecha": "1983-05-15",
+      "mm": 0.9
+     }
+    ],
+    "total_mm": 2.4,
+    "max_dia_mm": 1.1
+   },
+   {
+    "id": "nino-1997-98",
+    "nombre": "El Niño 1997‑98",
+    "periodo": "13–15 feb 1998",
+    "dias": [
+     {
+      "fecha": "1998-02-13",
+      "mm": 0.5
+     },
+     {
+      "fecha": "1998-02-14",
+      "mm": 0.8
+     },
+     {
+      "fecha": "1998-02-15",
+      "mm": 0.6
+     }
+    ],
+    "total_mm": 1.9,
+    "max_dia_mm": 0.8
+   },
+   {
+    "id": "nino-2016-17",
+    "nombre": "El Niño 2016‑17",
+    "periodo": "24–26 ene 2017",
+    "dias": [
+     {
+      "fecha": "2017-01-24",
+      "mm": 0.4
+     },
+     {
+      "fecha": "2017-01-25",
+      "mm": 0.6
+     },
+     {
+      "fecha": "2017-01-26",
+      "mm": 0.4
+     }
+    ],
+    "total_mm": 1.4,
+    "max_dia_mm": 0.6
+   },
+   {
+    "id": "nino-2022-23",
+    "nombre": "El Niño 2022‑23",
+    "periodo": "17–19 feb 2023",
+    "dias": [
+     {
+      "fecha": "2023-02-17",
+      "mm": 2.4
+     },
+     {
+      "fecha": "2023-02-18",
+      "mm": 1.0
+     },
+     {
+      "fecha": "2023-02-19",
+      "mm": 1.6
+     }
+    ],
+    "total_mm": 5.0,
+    "max_dia_mm": 2.4
+   },
+   {
+    "id": "dia-record",
+    "nombre": "Día récord 1981–2025",
+    "periodo": "17 ago 1986",
+    "dias": [
+     {
+      "fecha": "1986-08-17",
+      "mm": 15.2
+     }
+    ],
+    "total_mm": 15.2,
+    "max_dia_mm": 15.2
+   }
+  ]
+ },
+ "sonics": {
+  "1d": {
+   "P75": 0.4,
+   "P90": 0.7,
+   "P95": 1.1,
+   "P99": 2.4,
+   "max": 15.2,
+   "muestra": 5948
+  },
+  "5d": {
+   "P75": 1.0,
+   "P90": 1.7,
+   "P95": 2.7,
+   "P99": 7.0,
+   "max": 43.8,
+   "muestra": 13652
+  },
+  "10d": {
+   "P75": 1.7,
+   "P90": 3.0,
+   "P95": 4.9,
+   "P99": 12.4,
+   "max": 45.1,
+   "muestra": 15669
+  }
+ },
+ "tipo_inicial": "historico",
+ "evento_inicial": "obs-2026-11-04",
+ "fuentes": {
+  "idf": "Curvas IDF de SENAMHI (idesep.senamhi.gob.pe/dhi-idf); ajuste I = k·T^m/D^n replicado de la herramienta",
+  "pisco": "PISCOp v3.0, SENAMHI (doi:10.6084/m9.figshare.32411886), lluvia diaria 0,1°, promedio de las celdas de la zona",
+  "sonics": "Umbrales al estilo SONICS (SENAMHI): percentiles 75/90/95/99 de acumulados de 1, 5 y 10 días con lluvia de PISCOp",
+  "observado": "Estación SENAMHI Villa María del Triunfo, 4-5/11/2026 (La República, 05/11/2026)"
+ },
+ "generado": "2026-12-14"
+}

@@ -1,0 +1,77 @@
+{
+ "ciudad": "lima-sur",
+ "nombre": "Lima Sur",
+ "subtitulo": "Villa María del Triunfo, Villa El Salvador y San Juan de Miraflores (Lima)",
+ "W": 840,
+ "H": 1093,
+ "celda": 15.0,
+ "epsg": 32718,
+ "x0": 283305.0,
+ "y0": 8644125.0,
+ "bbox": [
+  -76.9921475255644,
+  -12.258743356441615,
+  -76.87531526264473,
+  -12.109752529651809
+ ],
+ "dtm": {
+  "off": 5.0,
+  "step": 0.02
+ },
+ "zmin": 0.011347655206918716,
+ "zmax": 1059.1455078125,
+ "textura": {
+  "w": 1260,
+  "h": 1639
+ },
+ "agua_pct": 8.1,
+ "n_edificios": 295819,
+ "km_calles": 3120.2,
+ "vistas": [
+  {
+   "nombre": "Villa El Salvador",
+   "x": 5257.8,
+   "y": 5009.2,
+   "dist": 1600
+  },
+  {
+   "nombre": "Villa María del Triunfo",
+   "x": 6688.4,
+   "y": 10441.0,
+   "dist": 1600
+  },
+  {
+   "nombre": "San Juan de Miraflores",
+   "x": 2327.9,
+   "y": 11294.8,
+   "dist": 1600
+  },
+  {
+   "nombre": "Bypass Pachacútec (VMT)",
+   "x": 5939.8,
+   "y": 8554.7,
+   "dist": 700
+  },
+  {
+   "nombre": "Hospital de Emergencias (VES)",
+   "x": 6515.6,
+   "y": 4133.1,
+   "dist": 700
+  },
+  {
+   "nombre": "Los tres distritos",
+   "x": 6301.6,
+   "y": 8203.2,
+   "dist": 14000
+  }
+ ],
+ "rio_entrada": null,
+ "sin_rio": true,
+ "fuente_relieve": "GEM-15 v1 (COG público)",
+ "sentinel2": [
+  "S2C_18LTM_20260613_0_L2A"
+ ],
+ "overture": "2026-11-18.0",
+ "creditos": "Relieve: GEM-15, Google (CC-BY 4.0) y Copernicus GLO-30. Imagen: Copernicus Sentinel-2. Edificios y calles: Overture Maps (Google, Microsoft, OSM).",
+ "generado": "2026-12-14"
+}
