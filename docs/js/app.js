@@ -39,10 +39,13 @@ async function cargar() {
   carga('Cargando calles…');
   const calles = await fetch(base + 'calles.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const lluvia = await fetch(base + 'lluvia.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // pasos a desnivel grabados en el terreno (python/grabar_bypass.py); ?bypass=0 usa el terreno original
+  const bypass = new URLSearchParams(location.search).get('bypass') === '0' ? null
+    : await fetch(base + 'bypass_grabado.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   carga('Cargando imagen Sentinel-2…');
   const img = new Image();
   await new Promise((ok, mal) => { img.onload = ok; img.onerror = () => mal(new Error('textura.jpg')); img.src = base + 'textura.jpg'; });
-  return { meta, dtmB, aguaB, cobB, edif, img, calles, lluvia };
+  return { meta, dtmB, aguaB, cobB, edif, img, calles, lluvia, bypass };
 }
 
 function poblarCiudades() {
@@ -82,6 +85,12 @@ async function main() {
   const u16 = new Uint16Array(dtmB), z = new Float32Array(N);
   for (let i = 0; i < N; i++) z[i] = u16[i] * meta.dtm.step - meta.dtm.off;
   const agua = new Uint8Array(aguaB), cob = new Uint8Array(cobB);
+  // bypass en valle: la calzada de la vía de abajo toma el perfil grabado (son vía, no vivienda) y los muros
+  // de contención a sus costados suben al menos hasta el borde del valle
+  for (const b of (datos.bypass && datos.bypass.bypass) || []) {
+    for (const [i, v] of b.celdas) { z[i] = v; cob[i] = 0; }
+    for (const [i, v] of b.muros || []) if (v > z[i]) z[i] = v;
+  }
 
   // Coordenadas: xe hacia el este y ys hacia el sur, en metros desde la esquina NO.
   // Mundo 3D: X = xe - Wm/2, Z = ys - Hm/2, Y arriba.

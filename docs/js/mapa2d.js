@@ -73,7 +73,7 @@ export class Mapa2D {
       const m = this.margen ? this.margen() : { izq: 0, der: 0 }, izq = m.izq, ancho = w - izq - m.der - 30, alto = h - 40;
       this.k = Math.min(ancho / this.Wm, alto / this.Hm);
       this.tx = izq + (ancho - this.Wm * this.k) / 2 + 15; this.ty = (h - this.Hm * this.k) / 2;
-      this.encuadrado = true;
+      this.encuadrado = this.k > 0;                     // ventana demasiado angosta: se vuelve a encuadrar al crecer
     }
   }
 
@@ -160,6 +160,7 @@ export class Mapa2D {
 
   pintar() {
     const g = this.g, k = this.k, dpr = this.dpr;
+    if (!(k > 0) || !this.canvas.width) return;       // panel oculto o sin tamaño: nada que pintar
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#eef0f2'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
     g.setTransform(k * dpr, 0, 0, k * dpr, this.tx * dpr, this.ty * dpr);
