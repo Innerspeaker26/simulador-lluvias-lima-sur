@@ -19,7 +19,7 @@ Salida en  docs/data/<ciudad>/ :
   agua.u8           1 = celda sin dato en GEM-15 (cauce / cuerpo de agua) rellenada con GLO-30
   cobertura.u8      fracción de la celda ocupada por edificaciones (0-255)
   textura.jpg       Sentinel-2 color verdadero recortado a la escena
-  edificios.json    polígonos en coordenadas locales (m) + altura
+  edificios.bin     polígonos en coordenadas locales (m) + altura, techos triangulados (edificios_bin.py)
   calles.json       ejes de vía (Overture transportation) con tipo y nombre
 
 Uso:
@@ -508,7 +508,8 @@ def main():
         filas = overture(rej)
         edif, cob = procesar_edificios(filas, rej, dtm, dsm95)
         n_edif = len(edif)
-        (out / "edificios.json").write_text(json.dumps(edif, separators=(",", ":")))
+        from edificios_bin import escribir as escribir_edificios      # binario con techos ya triangulados
+        escribir_edificios(edif, out / "edificios.bin")
         (out / "cobertura.u8").write_bytes(cob.tobytes())
     else:
         (out / "cobertura.u8").write_bytes(np.zeros((rej.H, rej.W), np.uint8).tobytes())

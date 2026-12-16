@@ -115,6 +115,10 @@ python python/manzanas_desde_gpkg.py <ruta>/manzanas_inei_2025.gpkg lima-sur
 python python/cenepred_capas.py <ruta>/manzanas_inei_2025.gpkg      # capas del CENEPRED desde python/fuentes_cenepred/
 ```
 
+## Edificaciones en binario
+
+Las 295 819 edificaciones se guardan en `docs/data/lima-sur/edificios.bin` con los techos ya triangulados (`python/edificios_bin.py`; `preparar_escena.py` lo escribe directamente). Frente al antiguo `edificios.json` pesa 4,3 MB comprimido en vez de 7,2 MB, y el navegador no tiene que leer 22 MB de JSON ni triangular los polígonos: en Chrome el visor queda listo en unos 2,7 s en vez de 6,3 s (medido en local).
+
 ## Pasos a desnivel grabados en el terreno
 
 El GEM-15 de 15 m promedia la zanja de un bypass con sus muros y veredas, así que el agua no se junta ahí. `python/grabar_bypass.py` graba cada bypass como un valle cerrado y guarda las celdas en `docs/data/lima-sur/bypass_grabado.json`. El visor lo aplica al cargar y dibuja encima el puente (tablero, barandas y columnas), solo visual: el modelo hidráulico no lo ve y el agua pasa por debajo. Con `?bypass=0` se usa el terreno original, sin puentes.

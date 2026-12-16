@@ -35,7 +35,8 @@ async function cargar() {
   carga('Cargando relieve GEM-15…');
   const [dtmB, aguaB, cobB] = await Promise.all([bin(base + 'dtm.u16'), bin(base + 'agua.u8'), bin(base + 'cobertura.u8')]);
   carga(`Cargando ${fmt(meta.n_edificios)} edificaciones…`);
-  const edif = meta.n_edificios ? await (await fetch(base + 'edificios.json')).json() : [];
+  // binario con los techos ya triangulados (python/edificios_bin.py): menos peso y nada que calcular al abrir
+  const edif = meta.n_edificios ? await bin(base + 'edificios.bin') : null;
   carga('Cargando calles…');
   const calles = await fetch(base + 'calles.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const lluvia = await fetch(base + 'lluvia.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -280,37 +281,38 @@ async function main() {
   // -------------------------------------------------------------------------
   const UB = { uExag: U.uExag, uHE: { value: 1 }, uSol: U.uSol, uNiebla: U.uNiebla, uNieblaD: U.uNieblaD, uLuz: U.uLuz };
   let edificios = null;
-  if (edif.length) {
+  if (edif) {
     carga('Construyendo edificaciones 3D…');
     await new Promise((r) => setTimeout(r, 0));
-    let nv = 0, ni = 0;
-    for (const b of edif) { const n = (b.length - 2) / 2; nv += 2 * n; ni += (n - 2) * 3 + n * 6; }
-    const pos = new Float32Array(nv * 3), aH = new Float32Array(nv), aHB = new Float32Array(nv), idx = new Uint32Array(ni);
-    let v = 0, k = 0;
-    const contorno = [];
-    for (const b of edif) {
-      const h = b[0], n = (b.length - 2) / 2, v0 = v;
-      let gmax = -1e9;
-      const gs = new Float32Array(n);
-      for (let j = 0; j < n; j++) { const xe = b[2 + 2 * j], ys = Hm - b[3 + 2 * j]; gs[j] = zEn(xe, ys); gmax = Math.max(gmax, gs[j]); }
-      for (let j = 0; j < n; j++) {                       // anillo inferior
-        const X = b[2 + 2 * j] - Wm / 2, Z = Hm / 2 - b[3 + 2 * j];
-        pos[3 * v] = X; pos[3 * v + 1] = gs[j] - 1; pos[3 * v + 2] = Z; aH[v] = 0; aHB[v] = h; v++;
-      }
-      contorno.length = 0;
-      for (let j = 0; j < n; j++) {                       // anillo superior
-        const X = b[2 + 2 * j] - Wm / 2, Z = Hm / 2 - b[3 + 2 * j];
-        pos[3 * v] = X; pos[3 * v + 1] = gmax + 0.2; pos[3 * v + 2] = Z; aH[v] = h; aHB[v] = h; v++;
-        if (n > 4) contorno.push(new THREE.Vector2(b[2 + 2 * j], b[3 + 2 * j]));
-      }
-      let tris;
-      if (n === 3) tris = [[0, 1, 2]];
-      else if (n === 4 && convexo4(b)) tris = [[0, 1, 2], [0, 2, 3]];
-      else tris = THREE.ShapeUtils.triangulateShape(contorno, []);
-      let t = 0;
-      for (; t < tris.length && t < n - 2; t++) { idx[k++] = v0 + n + tris[t][0]; idx[k++] = v0 + n + tris[t][1]; idx[k++] = v0 + n + tris[t][2]; }
-      for (; t < n - 2; t++) { idx[k++] = v0 + n; idx[k++] = v0 + n; idx[k++] = v0 + n; } // relleno degenerado
+    // edificios.bin: cabecera 'EDF1' nB nV nI · Int32 primer vértice (Δ con la anterior, dm) · Int16 demás
+    // vértices (Δ con el anterior, dm) · Uint16 altura (dm) · Uint8 n.º de vértices · Uint8 techos (índices locales)
+    const [nB, nV, nI] = new Uint32Array(edif, 4, 3);
+    let o = 16;
+    const d0 = new Int32Array(edif, o, 2 * nB); o += 8 * nB;
+    const dv = new Int16Array(edif, o, 2 * (nV - nB)); o += 4 * (nV - nB);
+    const alt = new Uint16Array(edif, o, nB); o += 2 * nB;
+    const ns = new Uint8Array(edif, o, nB); o += nB;
+    const techo = new Uint8Array(edif, o, nI);
+    const nv = 2 * nV;
+    const pos = new Float32Array(nv * 3), aH = new Float32Array(nv), aHB = new Float32Array(nv), idx = new Uint32Array(nI + 6 * nV);
+    const xs = new Float32Array(256), yn = new Float32Array(256), gs = new Float32Array(256);
+    let v = 0, k = 0, r = 0, t = 0, px = 0, py = 0;
+    for (let i = 0; i < nB; i++) {
+      const n = ns[i], h = alt[i] / 10, v0 = v;
+      px += d0[2 * i]; py += d0[2 * i + 1];
+      let qx = px, qy = py, gmax = -1e9;
       for (let j = 0; j < n; j++) {
+        if (j) { qx += dv[2 * r]; qy += dv[2 * r + 1]; r++; }
+        xs[j] = qx / 10; yn[j] = qy / 10; gs[j] = zEn(xs[j], Hm - yn[j]); if (gs[j] > gmax) gmax = gs[j];
+      }
+      for (let j = 0; j < n; j++) {                       // anillo inferior
+        pos[3 * v] = xs[j] - Wm / 2; pos[3 * v + 1] = gs[j] - 1; pos[3 * v + 2] = Hm / 2 - yn[j]; aH[v] = 0; aHB[v] = h; v++;
+      }
+      for (let j = 0; j < n; j++) {                       // anillo superior
+        pos[3 * v] = xs[j] - Wm / 2; pos[3 * v + 1] = gmax + 0.2; pos[3 * v + 2] = Hm / 2 - yn[j]; aH[v] = h; aHB[v] = h; v++;
+      }
+      for (let m = 0, nt = 3 * (n - 2); m < nt; m++) idx[k++] = v0 + n + techo[t++];   // techo
+      for (let j = 0; j < n; j++) {                       // muros
         const a = v0 + j, b2 = v0 + (j + 1) % n, c = b2 + n, d = a + n;
         idx[k++] = a; idx[k++] = b2; idx[k++] = c; idx[k++] = a; idx[k++] = c; idx[k++] = d;
       }
@@ -1012,17 +1014,6 @@ function detectarRio(agua0, z, W, H) {
   for (const i of borde) if (z[i] > z[imax]) imax = i;
   const r0 = (imax / W) | 0, c0 = imax % W;
   return borde.filter((i) => z[i] > z[imax] - 1.5 && Math.hypot(((i / W) | 0) - r0, (i % W) - c0) < 25);
-}
-
-function convexo4(b) {
-  let signo = 0;
-  for (let j = 0; j < 4; j++) {
-    const a = 2 + 2 * j, c = 2 + 2 * ((j + 1) % 4), e = 2 + 2 * ((j + 2) % 4);
-    const cr = (b[c] - b[a]) * (b[e + 1] - b[c + 1]) - (b[c + 1] - b[a + 1]) * (b[e] - b[c]);
-    if (cr === 0) continue;
-    if (signo === 0) signo = Math.sign(cr); else if (Math.sign(cr) !== signo) return false;
-  }
-  return true;
 }
 
 function exportarASC(hidro, meta, ciudad) {
