@@ -36,12 +36,12 @@ const fmt = (v, d = 0) => v.toLocaleString('es-PE', { minimumFractionDigits: d, 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Mapa2D {
-  /** ctx: { meta, img, hidro, capas, canvas, popup, tiempo() -> s, alCambiar(), margen() -> {izq, der} } */
+  /** ctx: { meta, hidro, capas, canvas, popup, tiempo() -> s, alCambiar(), margen() -> {izq, der} } */
   constructor(ctx) {
     Object.assign(this, ctx);
     const m = this.meta;
     this.W = m.W; this.H = m.H; this.C = m.celda; this.Wm = m.W * m.celda; this.Hm = m.H * m.celda;
-    this.fondo = clave() ? 'carto' : 'esri';        // esri · carto · osm · sat · no
+    this.fondo = clave() ? 'carto' : 'esri';        // esri · carto · osm · no
     this.verManzanas = true;
     this.distritosOff = new Set();                  // filtro de distrito de la barra de nivel de agua
     this.teselas = new Map();
@@ -166,10 +166,6 @@ export class Mapa2D {
     g.setTransform(k * dpr, 0, 0, k * dpr, this.tx * dpr, this.ty * dpr);
     const px = 1 / k;                                 // 1 píxel de pantalla en metros
     if (BASES[this.fondo] && !necesitaClave(this.fondo)) this.pintarTeselas(g);
-    else if (this.fondo === 'sat') {
-      g.filter = 'grayscale(1) brightness(1.12) contrast(.85)'; g.globalAlpha = 0.8;
-      g.drawImage(this.img, 0, 0, this.Wm, this.Hm); g.filter = 'none'; g.globalAlpha = 1;
-    }
     g.imageSmoothingEnabled = false;
     if (this.susc && this.capas.ve2d(this.susc)) { g.globalAlpha = this.susc.relleno; g.drawImage(this.susc.raster.cv, 0, 0, this.Wm, this.Hm); g.globalAlpha = 1; }
     g.imageSmoothingEnabled = true;

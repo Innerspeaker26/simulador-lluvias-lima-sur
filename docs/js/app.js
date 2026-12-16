@@ -661,7 +661,7 @@ async function main() {
     izq: !bSim.hidden ? bSim.getBoundingClientRect().right : 0,
     der: !bCen.hidden ? innerWidth - bCen.getBoundingClientRect().left : 0,
   });
-  const m2d = new Mapa2D({ meta, img: datos.img, hidro, capas, canvas: $('c2d'), popup: $('sonda2d'), tiempo: () => S.t, alCambiar: (msg) => pintarM2d(msg), margen });
+  const m2d = new Mapa2D({ meta, hidro, capas, canvas: $('c2d'), popup: $('sonda2d'), tiempo: () => S.t, alCambiar: (msg) => pintarM2d(msg), margen });
   // En el 2D no se simula: al entrar se pausa (y se reanuda al volver si corría) y el 3D deja de dibujarse
   let en2d = false, corria = false;
   const aplicarVista = () => {
