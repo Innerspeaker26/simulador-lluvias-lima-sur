@@ -21,7 +21,8 @@ const fmt = (v, d = 0) => v.toLocaleString('es-PE', { minimumFractionDigits: d, 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Capas {
-  /** ctx: { meta, renderer, uniforme (THREE uniform {value}), lista (HTMLElement), aviso(texto), irA(xe, ys, dist), hidro } */
+  /** ctx: { meta, renderer, uniforme (THREE uniform {value}), lista (HTMLElement), aviso(texto), irA(xe, ys, dist), hidro,
+   *        escena, zEn(xe, ys), uExag (uniform) — para los marcadores 3D de los puntos } */
   constructor(ctx) {
     Object.assign(this, ctx);
     const m = this.meta;
@@ -153,17 +154,23 @@ export class Capas {
     if (!rasgos.length) { this.aviso(`«${nombre}» no tiene geometrías.`); return; }
     const tipos = new Set(rasgos.flatMap((r) => r.partes.map((p) => p.t)));
     const bb = [Math.min(...rasgos.map((r) => r.bbox[0])), Math.min(...rasgos.map((r) => r.bbox[1])), Math.max(...rasgos.map((r) => r.bbox[2])), Math.max(...rasgos.map((r) => r.bbox[3]))];
-    const dentro = bb[2] > 0 && bb[0] < this.Wm && bb[3] > 0 && bb[1] < this.Hm;
+    // rasgos que caen dentro de la escena (una capa nacional puede traer solo unos pocos de esta ciudad)
+    const enEscena = (b) => b[2] >= 0 && b[0] <= this.Wm && b[3] >= 0 && b[1] <= this.Hm;
+    const adentro = rasgos.filter((r) => enEscena(r.bbox));
+    const dentro = adentro.length > 0;
+    const bbIn = dentro ? [Math.min(...adentro.map((r) => r.bbox[0])), Math.min(...adentro.map((r) => r.bbox[1])), Math.max(...adentro.map((r) => r.bbox[2])), Math.max(...adentro.map((r) => r.bbox[3]))] : bb;
     const capa = { id: this.sig++, nombre, rasgos, tipos, bb, visible: op.visible !== false, color: op.color || PALETA[(this.sig - 2) % PALETA.length], relleno: op.relleno ?? 0.35, grosor: op.grosor || 1, discontinuo: !!op.discontinuo, medicion: null,
       estilo: op.estilo || null, filtros: prepararFiltros(op.filtros), sumas: op.sumas || null, nota: op.nota || null, abierta: !!op.abierta, panel: op.panel || null };
     this.capas.push(capa);
     this.dibujar(); this.render();
     if (op.silencioso) return;
     const msg = [`«${nombre}»: ${fmt(rasgos.length)} ${rasgos.length === 1 ? 'elemento' : 'elementos'} cargados.`];
+    if (dentro && adentro.length < rasgos.length) msg.push(`${fmt(adentro.length)} ${adentro.length === 1 ? 'cae' : 'caen'} dentro de esta escena; los otros ${fmt(rasgos.length - adentro.length)} están fuera.`);
     if (nota) msg.push(nota);
-    if (!dentro) msg.push('Ojo: no cae dentro de la escena de esta ciudad.');
-    this.aviso(msg.join(' '), !dentro || !!nota);
-    if (dentro && op.volar !== false) this.irA((Math.max(0, bb[0]) + Math.min(this.Wm, bb[2])) / 2, (Math.max(0, bb[1]) + Math.min(this.Hm, bb[3])) / 2, Math.min(9000, Math.max(800, Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 1.1)));
+    if (!dentro) msg.push('Ojo: ninguno cae dentro de la escena de esta ciudad.');
+    this.aviso(msg.join(' '), !dentro || !!nota || adentro.length < rasgos.length);
+    const b = bbIn;
+    if (dentro && op.volar !== false) this.irA((Math.max(0, b[0]) + Math.min(this.Wm, b[2])) / 2, (Math.max(0, b[1]) + Math.min(this.Hm, b[3])) / 2, Math.min(9000, Math.max(1200, Math.max(b[2] - b[0], b[3] - b[1]) * 1.3)));
   }
 
   quitar(id) { this.capas = this.capas.filter((c) => c.id !== id); this.dibujar(); this.render(); }
@@ -259,7 +266,49 @@ export class Capas {
     }
     g.globalAlpha = 1;
     this.textura.needsUpdate = true;
+    this.marcadores3d();
     if (this.alDibujar) this.alDibujar();
+  }
+
+  /**
+   * Los puntos pintados sobre el terreno miden ~16 m y quedan bajo los techos: en 3D se dibujan además como
+   * marcadores de tamaño fijo en pantalla (color de la capa con borde blanco), siempre visibles.
+   */
+  marcadores3d() {
+    if (!this.escena || !this.zEn) return;
+    const pos = [], col = [];
+    for (const c of this.capas) {
+      if (!this.ve(c) || c.raster || !c.tipos.has('pto')) continue;
+      for (const r of c.rasgos) {
+        if (c.filtros && !this.pasa(c, r)) continue;
+        const k = hexRGB(this.colorDe(c, r));                // sRGB tal cual (el shader no convierte)
+        for (const p of r.partes) {
+          if (p.t !== 'pto') continue;
+          const [xe, ys] = p.p;
+          if (xe < 0 || ys < 0 || xe >= this.Wm || ys >= this.Hm) continue;
+          pos.push(xe - this.Wm / 2, this.zEn(xe, ys), ys - this.Hm / 2); col.push(k[0] / 255, k[1] / 255, k[2] / 255);
+        }
+      }
+    }
+    if (!this.puntos3d) {
+      this.puntos3d = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+        uniforms: { uExag: this.uExag || { value: 1 }, uPx: { value: Math.min(2, devicePixelRatio || 1) } },
+        vertexShader: /* glsl */`
+          attribute vec3 color; uniform float uExag, uPx; varying vec3 vC;
+          void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, position.y*uExag + 3.0, position.z, 1.0); gl_PointSize = 16.0 * uPx; }`,
+        fragmentShader: /* glsl */`
+          varying vec3 vC;
+          void main(){ float r = length(gl_PointCoord*2.0 - 1.0); if (r > 1.0) discard; gl_FragColor = vec4(r > 0.68 ? vec3(1.0) : vC, 1.0); }`,
+        depthTest: false, depthWrite: false,
+      }));
+      this.puntos3d.frustumCulled = false; this.puntos3d.renderOrder = 15;
+      this.escena.add(this.puntos3d);
+    }
+    const g = this.puntos3d.geometry;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setDrawRange(0, pos.length / 3);
+    this.puntos3d.visible = pos.length > 0;
   }
 
   // ------------------------------------------------------------------ consulta

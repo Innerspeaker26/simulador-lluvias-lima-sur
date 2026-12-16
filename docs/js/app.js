@@ -617,6 +617,7 @@ async function main() {
   // Capas propias: GeoJSON y shapefiles del usuario
   capas = new Capas({
     meta, renderer, hidro, uniforme: U.uCapas, lista: $('capas'), paneles: { cenepred: $('capasCen') },
+    escena: scene, zEn, uExag: U.uExag,
     irA: (xe, ys, d) => volarA(xe, ys, d),
     aviso: (t, alerta) => { const n = $('nCapas'); n.textContent = t; n.classList.toggle('alerta', !!alerta); },
   });
