@@ -12,7 +12,9 @@ de la vía de abajo; vía de abajo y su ancho. Supuestos: rampa al 5 % y 1 m de 
     pasado ese borde baja al 5 % hasta encontrar la calle del GEM. El borde más bajo fija hasta dónde se llena.
   · Muros: una franja de celda y media a cada lado de la calzada, dentro del valle, se sube al menos al borde + 0,5 m (los muros de
     contención y taludes que se ven en el sitio), para que el agua no se escape de costado.
-  · Celdas: las de centro a menos de max(ancho/2, 0,75 celda) del eje (al menos una celda continua).
+  · Celdas: las de centro a menos de max(ancho/2, C·(|cos|+|sen|)/2 + 0,5 m) del eje: la franja más angosta en la que
+    las celdas se tocan por un lado (el agua del modelo no pasa por las esquinas). Pasado el borde del valle la
+    calzada solo se rellena, nunca se excava (si no, quedan pozas sueltas más allá del bypass).
 La calzada se fija al perfil (baja o rellena) y queda como vía (sin obstáculo de vivienda); los muros solo suben.
 
 Salida: docs/data/<ciudad>/bypass_grabado.json  ({"bypass": [{nombre, ..., "celdas": [[índice, cota], ...], "muros": [...]}]})
@@ -147,7 +149,9 @@ def main(ciudad="lima-sur"):
             if a <= medio: return zfondo
             if a <= x: return zfondo + PENDIENTE * (a - medio)
             return zb - PENDIENTE * (a - x)                    # pasado el borde, baja hasta encontrar la calle
-        semi = max(ancho / 2, 0.75 * C)
+        # media franja mínima para que las celdas de la calzada se toquen por un lado (el modelo hidráulico no pasa
+        # agua por las esquinas): C·(|cos|+|sen|)/2 según el ángulo del eje con la rejilla
+        semi = max(ancho / 2, C * (abs(u[0]) + abs(u[1])) / 2 + 0.5)
         L = max(b[0] for b in borde.values()) + 120
         r0, c0 = int(H - cy / C), int(cx / C); R = int((L + 30) / C) + 2
         celdas, muros = [], []
@@ -161,7 +165,9 @@ def main(ciudad="lima-sur"):
                     zp = perfil(s)
                     # lado que sube: solo se excava hasta encontrar la calle; lado que baja: se fija el perfil
                     # (excava el valle y rellena el borde, que el GEM-15 suaviza); pasado el borde solo rellena
-                    cambia = zp < z[r, c] - 0.05 if pend * sg > 0 else (abs(zp - z[r, c]) > 0.05 if abs(s) <= borde[sg][0] else zp > z[r, c] + 0.05)
+                    if abs(s) > borde[sg][0]: cambia = zp > z[r, c] + 0.05          # pasado el borde: solo rellena
+                    elif pend * sg > 0: cambia = zp < z[r, c] - 0.05             # rampa que sube: solo excava
+                    else: cambia = abs(zp - z[r, c]) > 0.05                      # rampa que baja: perfil exacto
                     if cambia: celdas.append([r * W + c, round(zp, 2)])
                 elif abs(n) <= semi + 1.5 * C and dentro:      # muros de contención a ambos lados
                     zm = max(zlabio + 0.5, min(rasn(s), zc))

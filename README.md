@@ -127,7 +127,8 @@ El GEM-15 de 15 m promedia la zanja de un bypass con sus muros y veredas, así q
 - Fondo = nivel de la vía de arriba en el cruce − 1 m de losa y vigas (supuesto) − altura de pilares. Horizontal bajo la vía de arriba y 5 m a cada lado.
 - Rampas al 5 % (supuesto) a ambos lados, hasta la rasante natural: una recta por el nivel del puente con la pendiente que tiene la avenida a 150–380 m, donde el GEM no está suavizado. Donde la rampa la alcanza está el borde del valle; pasado el borde, la calzada baja al 5 % hasta la calle del GEM.
 - Muros de contención: franja de celda y media a cada lado de la calzada, subida al menos al borde más bajo + 0,5 m.
-- Agua que retiene antes de desbordar: VES 2,4 m en el fondo (Velasco Alvarado baja 3,8 % hacia el suroeste, así que ese borde es bajo); VMT unos 5 m (la avenida es casi plana y el bypass está en una hondonada).
+- La calzada grabada es la franja más angosta en la que las celdas de 15 m se tocan por un lado (el agua del modelo no pasa por las esquinas): unos 22 m de ancho, 1–2 celdas en diagonal. Su borde se ve escalonado porque la rejilla es de 15 m. Pasado el borde del valle la calzada solo se rellena, nunca se excava, para no dejar pozas sueltas.
+- Agua que retiene antes de desbordar: VES 2,4 m en el fondo (Velasco Alvarado baja 3,8 % hacia el suroeste, así que ese borde es bajo); VMT 4,7 m (la avenida es casi plana).
 
 ```
 python python/grabar_bypass.py lima-sur
