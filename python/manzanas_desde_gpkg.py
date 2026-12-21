@@ -1,6 +1,6 @@
 """
 Recorta las manzanas del INEI 2025 (GeoPackage nacional, capa «manzanas», EPSG:4326) a la escena y las guarda
-como docs/data/<ciudad>/manzanas.geojson, que el visor carga con contorno discontinuo.
+como docs/data/<ciudad>/manzanas.bin (ver manzanas_bin.py), que el visor carga con contorno discontinuo.
 
 Uso: python manzanas_desde_gpkg.py <ruta a manzanas_inei_2025.gpkg> [lima-sur]
 """
@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pyogrio
 from shapely.geometry import box, mapping
+
+import manzanas_bin
 
 GPKG = sys.argv[1]
 CIUDAD = sys.argv[2] if len(sys.argv) > 2 else "lima-sur"
@@ -40,12 +42,18 @@ def main():
         return [round(c[0], 6), round(c[1], 6)] if isinstance(c[0], float) else [redondear(x) for x in c]
     for f in feats:
         f["geometry"]["coordinates"] = redondear(f["geometry"]["coordinates"])
-    out = {"type": "FeatureCollection", "fuente": "INEI 2025, manzanas (manzanas_inei_2025.gpkg)", "features": feats}
-    (SALIDA / "manzanas.geojson").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    anillos = []
+    for f in feats:
+        g = f["geometry"]
+        polis = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        if len(polis) > 1 or len(polis[0]) > 1:
+            print(f"  aviso: {f['properties']['id']} tiene {len(polis)} partes o huecos; se guarda solo el contorno mayor")
+        anillos.append(max((p[0] for p in polis), key=len))
+    manzanas_bin.escribir(SALIDA, anillos, [f["properties"] for f in feats])
     cuenta = {}
     for f in feats:
         cuenta[f["properties"]["distrito"]] = cuenta.get(f["properties"]["distrito"], 0) + 1
-    print(f"{len(feats)} manzanas -> {SALIDA / 'manzanas.geojson'}")
+    print(f"{len(feats)} manzanas -> {SALIDA / 'manzanas.bin'}")
     for k, v in sorted(cuenta.items(), key=lambda x: -x[1]):
         print(f"  {k}: {v}")
 

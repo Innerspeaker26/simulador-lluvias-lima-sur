@@ -13,7 +13,7 @@ Los huecos pequeños que quedan encerrados entre techos (patios) también pasan 
 
     python python/techos_manzanas.py lima-sur
 
-Lee docs/data/<ciudad>/{escena.json, manzanas.geojson, calles.json} y la cobertura de edificaciones original
+Lee docs/data/<ciudad>/{escena.json, manzanas.bin, calles.json} y la cobertura de edificaciones original
 (guardada la primera vez en python/cache/cobertura_edificios_<ciudad>.u8) y reescribe docs/data/<ciudad>/cobertura.u8.
 """
 import json, shutil, sys
@@ -21,7 +21,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from pyproj import Transformer
+
+import manzanas_bin
 
 RAIZ = Path(__file__).resolve().parent.parent
 K = 5                 # supermuestreo: subceldas de 3 m
@@ -42,15 +43,10 @@ def main(ciudad):
     cob = np.frombuffer(respaldo.read_bytes(), np.uint8).reshape(H, W).copy()
 
     # 1) fracción de cada celda dentro de manzanas
-    t = Transformer.from_crs(4326, esc["epsg"], always_xy=True)
     img = Image.new("L", (W * K, H * K), 0); dib = ImageDraw.Draw(img)
-    for f in json.loads((datos / "manzanas.geojson").read_text(encoding="utf-8"))["features"]:
-        g = f["geometry"]
-        for poli in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]):
-            for j, anillo in enumerate(poli):
-                a = np.asarray(anillo); E, N = t.transform(a[:, 0], a[:, 1])
-                pts = list(zip((E - esc["x0"]) / C * K, (H * C - (N - esc["y0"])) / C * K))
-                if len(pts) >= 3: dib.polygon(pts, fill=0 if j else 1)        # agujeros de vuelta a 0
+    for a in manzanas_bin.leer(datos)[1]:                                    # anillos en UTM de la escena, sin huecos
+        pts = list(zip((a[:, 0] - esc["x0"]) / C * K, (H * C - (a[:, 1] - esc["y0"])) / C * K))
+        if len(pts) >= 3: dib.polygon(pts, fill=1)
     frac = np.asarray(img, np.float32).reshape(H, K, W, K).mean(axis=(1, 3))
 
     # 2) celdas que cruza el eje de una vía (trazo de 6 m sobre la rejilla fina)

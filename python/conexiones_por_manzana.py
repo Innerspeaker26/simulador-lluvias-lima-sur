@@ -21,6 +21,8 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
+import manzanas_bin
+
 RAIZ = Path(__file__).resolve().parent.parent
 DISTRITOS = ['VILLA_MARIA_DEL_TRIUNFO', 'VILLA_EL_SALVADOR', 'SAN_JUAN_DE_MIRAFLORES', 'SANTIAGO_DE_SURCO',
              'SURCO_VIEJO', 'CHORRILLOS', 'LURIN', 'PACHACAMAC', 'LA_MOLINA', 'SAN_BORJA']
@@ -59,9 +61,9 @@ def main(carpeta, ciudad='lima-sur'):
 
     # manzanas del mapa 2D
     rg = gpd.read_file(datos / 'cenepred_riesgo.geojson')[['manzana', 'geometry']].rename(columns={'manzana': 'clave'})
-    mz = gpd.read_file(datos / 'manzanas.geojson')[['id', 'geometry']].rename(columns={'id': 'clave'})
+    mz = manzanas_bin.geodataframe(datos)[['id', 'geometry']].rename(columns={'id': 'clave'})
     mz = mz[~mz.clave.isin(set(rg.clave))]
-    bl = pd.concat([rg, mz], ignore_index=True).to_crs(32718)
+    bl = pd.concat([rg.to_crs(32718), mz.to_crs(32718)], ignore_index=True)
 
     dentro = gpd.sjoin(pts, bl, how='left', predicate='within')
     dentro = dentro[~dentro.index.duplicated(keep='first')]

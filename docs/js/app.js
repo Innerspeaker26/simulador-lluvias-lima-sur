@@ -705,6 +705,36 @@ async function main() {
   // Límites distritales de la escena (si los trae): una capa por distrito, solo contorno
   // y manzanas (INEI 2025) con contorno discontinuo blanco, debajo de los límites
   const leer = (f) => fetch(base + f).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const leerBin = (f) => fetch(base + f).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  // manzanas.bin (python/manzanas_bin.py): vértices en dm relativos a (x0, y0) y Δ entre vértices; ya en metros de
+  // la escena, así que no hay que proyectar 166 mil coordenadas. Devuelve lo mismo que capas.leerGeoJSON.
+  function manzanasBin(buf) {
+    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== 'MZN1') throw new Error('manzanas.bin con formato desconocido');
+    const [nB, nV, nJ] = new Uint32Array(buf, 4, 3);
+    let o = 16;
+    const d0 = new Int32Array(buf, o, 2 * nB); o += 8 * nB;
+    const dv = new Int16Array(buf, o, 2 * (nV - nB)); o += 4 * (nV - nB);
+    const ns = new Uint16Array(buf, o, nB); o += 2 * nB;
+    const P = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o, nJ)));
+    const rasgos = [];
+    let px = 0, py = 0, r = 0;
+    for (let i = 0; i < nB; i++) {
+      px += d0[2 * i]; py += d0[2 * i + 1];
+      let qx = px, qy = py, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const an = new Array(ns[i] + 1);
+      for (let j = 0; j < ns[i]; j++) {
+        if (j) { qx += dv[2 * r]; qy += dv[2 * r + 1]; r++; }
+        const xe = qx / 10, ys = Hm - qy / 10;
+        an[j] = [xe, ys];
+        if (xe < x0) x0 = xe; if (xe > x1) x1 = xe; if (ys < y0) y0 = ys; if (ys > y1) y1 = ys;
+      }
+      an[ns[i]] = an[0];                                   // anillo cerrado, como en GeoJSON
+      const id = P.id[i];
+      rasgos.push({ props: { id, manzana: id.slice(11), zona: id.slice(6, 11), distrito: P.distritos[P.d[i]], ubigeo: id.slice(0, 6), 'área (m²)': P.area[i] },
+        partes: [{ t: 'pol', anillos: [an] }], bbox: [x0, y0, x1, y1] });
+    }
+    return { rasgos, nota: null };
+  }
   // Capas del CENEPRED (SIGRID · escenario de riesgo por inundaciones, FEN 2026-2027), con filtros por nivel
   const NIV = ['Muy alto', 'Alto', 'Medio', 'Bajo'], NIVF = ['Muy alta', 'Alta', 'Media', 'Baja'];
   const COLN = ['#ff0000', '#ffaa00', '#ffff00', '#38a800'];          // colores de la leyenda del SIGRID
@@ -853,10 +883,10 @@ async function main() {
     };
   }
 
-  Promise.all([leer('manzanas.geojson'), leer('limite.geojson'), leer('cenepred_riesgo.geojson'), leer('cenepred_bypass.geojson'), leer('conexiones_manzana.json')]).then(async ([mz, gj, rg, bp, cx]) => {
+  Promise.all([leerBin('manzanas.bin'), leer('limite.geojson'), leer('cenepred_riesgo.geojson'), leer('cenepred_bypass.geojson'), leer('conexiones_manzana.json')]).then(async ([mz, gj, rg, bp, cx]) => {
     await cargarCenepred(rg, bp);
     capas.apagarPanel('cenepred', true);            // el CENEPRED no se dibuja sobre el 3D: vive en el mapa 2D
-    if (mz) capas.agregar('Manzanas (INEI 2025)', capas.leerGeoJSON(mz),
+    if (mz) capas.agregar('Manzanas (INEI 2025)', manzanasBin(mz),
       { color: '#ffffff', relleno: 0, grosor: 0.8, discontinuo: true, volar: false, silencioso: true });
     const COL = ['#e0245e', '#7a3fd1', '#d97706', '#0e7490'];
     if (gj) (gj.features || []).forEach((f, i) => capas.agregar((f.properties && f.properties.nombre) || 'Límite', capas.leerGeoJSON(f),

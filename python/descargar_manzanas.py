@@ -1,4 +1,7 @@
 """
+OBSOLETO: el visor ya no usa manzanas.geojson; las manzanas salen del INEI 2025 con manzanas_desde_gpkg.py
+(-> manzanas.bin).
+
 Descarga las manzanas de Lima Metropolitana que caen en la escena, desde el servicio público del Instituto
 Metropolitano de Planificación (IMP, visor SIM del PLANMET 2040):
   https://services5.arcgis.com/bHvzrGGxW8wP6Utm/arcgis/rest/services/Manzanas_LM/FeatureServer/2
