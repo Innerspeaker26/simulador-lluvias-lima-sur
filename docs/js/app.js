@@ -89,10 +89,11 @@ async function main() {
   const u16 = new Uint16Array(dtmB), z = new Float32Array(N);
   for (let i = 0; i < N; i++) z[i] = u16[i] * meta.dtm.step - meta.dtm.off;
   const agua = new Uint8Array(aguaB), cob = new Uint8Array(cobB);
+  const enBypass = new Uint8Array(N);
   // bypass en valle: la calzada de la vía de abajo toma el perfil grabado (son vía, no vivienda) y los muros
   // de contención a sus costados suben al menos hasta el borde del valle
   for (const b of (datos.bypass && datos.bypass.bypass) || []) {
-    for (const [i, v] of b.celdas) { z[i] = v; cob[i] = 0; }
+    for (const [i, v] of b.celdas) { z[i] = v; cob[i] = 0; enBypass[i] = 1; }
     for (const [i, v] of b.muros || []) if (v > z[i]) z[i] = v;
   }
 
@@ -156,8 +157,72 @@ async function main() {
       const i = r * W + c;
       gradArr[4 * i] = (tmp[r * W + Math.min(c + 1, W - 1)] - tmp[r * W + Math.max(c - 1, 0)]) / (2 * C);
       gradArr[4 * i + 1] = (tmp[Math.min(r + 1, H - 1) * W + c] - tmp[Math.max(r - 1, 0) * W + c]) / (2 * C);
+    if (on) { acondicionarCalles(); drenarTechos(); }
     }
     gradTex.needsUpdate = true;
+  // Cola de prioridad (montículo binario) sobre zEf, para los rellenos de depresiones.
+  function monticulo() {
+    const heap = new Int32Array(N); let n = 0;
+    const menor = (a, b) => zEf[heap[a]] < zEf[heap[b]];
+    return {
+      get n() { return n; },
+      push(i) { let k = n++; heap[k] = i; while (k) { const p = (k - 1) >> 1; if (!menor(k, p)) break; [heap[k], heap[p]] = [heap[p], heap[k]]; k = p; } },
+      pop() { const top = heap[0]; heap[0] = heap[--n]; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < n && menor(l, m)) m = l; if (r < n && menor(r, m)) m = r; if (m === k) break; [heap[k], heap[m]] = [heap[m], heap[k]]; k = m; } return top; },
+    };
+  }
+  const vecinos = (i, out) => { const r = (i / W) | 0, c = i - r * W; out[0] = c > 0 ? i - 1 : -1; out[1] = c < W - 1 ? i + 1 : -1; out[2] = r > 0 ? i - W : -1; out[3] = r < H - 1 ? i + W : -1; return out; };
+  // Calles sin baches del relieve: con las manzanas como muros, la calle es un canal de una celda y cada
+  // hondonada de GEM-15 (15 m, ruido de decenas de cm) atrapaba el agua. Se rellenan las depresiones de las
+  // celdas abiertas de hasta POZO_MAX de profundidad, las de hasta POZO_CELDAS celdas a cualquier profundidad
+  // (muescas entre manzanas cerradas por techos en tres lados) y las urbanas a cualquier profundidad (al menos la
+  // mitad de sus celdas junto a un techo: calles encerradas entre manzanas, como la del Sector 1 de VES).
+  // Quedan el bypass y los bajos hondos en terreno abierto (cerros, canteras, arenales).
+  const POZO_MAX = 0.5, POZO_CELDAS = 4, POZO_URBANO = 0.5;
+  const juntoTecho = (i) => { for (const j of vecinos(i, v4b)) if (j >= 0 && gradArr[4 * j + 2]) return 1; return 0; };
+  const v4b = [0, 0, 0, 0];
+  function acondicionarCalles() {
+    const F = Float32Array.from(zEf), vis = new Uint8Array(N), q = monticulo(), v4 = [0, 0, 0, 0];
+    const zz = zEf; // el montículo compara zEf: se rellena sobre una copia y se restaura
+    for (let i = 0; i < N; i++) {
+      const r = (i / W) | 0, c = i - r * W;
+      if ((agua[i] && z[i] < 1.5) || r === 0 || c === 0 || r === H - 1 || c === W - 1) { vis[i] = 1; q.push(i); }
+    }
+    while (q.n) {
+      const i = q.pop();
+      for (const j of vecinos(i, v4)) { if (j < 0 || vis[j]) continue; vis[j] = 1; if (zz[j] < zz[i]) zz[j] = zz[i]; q.push(j); }
+    }
+    // zEf quedó relleno; F guarda el original. Por depresión (celdas abiertas conectadas con relleno > 0):
+    const lab = new Int32Array(N).fill(-1), cola = new Int32Array(N);
+    for (let s0 = 0; s0 < N; s0++) {
+      if (lab[s0] >= 0 || gradArr[4 * s0 + 2] || zz[s0] - F[s0] <= 1e-4) continue;
+      let ini = 0, fin = 0, prof = 0, bp = 0, urb = 0; cola[fin++] = s0; lab[s0] = s0;
+      while (ini < fin) {
+        const i = cola[ini++]; prof = Math.max(prof, zz[i] - F[i]); bp |= enBypass[i]; urb += juntoTecho(i);
+        for (const j of vecinos(i, v4)) if (j >= 0 && lab[j] < 0 && !gradArr[4 * j + 2] && zz[j] - F[j] > 1e-4) { lab[j] = s0; cola[fin++] = j; }
+      }
+      if ((prof > POZO_MAX && fin > POZO_CELDAS && urb < POZO_URBANO * fin) || bp) for (let k = 0; k < fin; k++) zz[cola[k]] = F[cola[k]];   // bajo real: se deja
+    }
+    for (let i = 0; i < N; i++) if (gradArr[4 * i + 2]) zz[i] = F[i];                      // techos: los drena drenarTechos
+  }
+  // Techos sin charcos: los obstáculos siguen el relieve (z + 8 m), así que una hondonada del terreno dentro de una
+  // manzana dejaba agua retenida sobre el «techo». Relleno de depresiones (priority-flood) solo en celdas de techo,
+  // sembrado desde las celdas abiertas: cada techo queda con una bajada mínima (1 mm por celda) hacia la calle.
+  function drenarTechos() {
+    const vis = new Uint8Array(N), q = monticulo(), v4 = [0, 0, 0, 0];
+    for (let i = 0; i < N; i++) {
+      const r = (i / W) | 0, c = i - r * W, ob = gradArr[4 * i + 2];
+      if (!ob) { vis[i] = 1; if ((c > 0 && gradArr[4 * (i - 1) + 2]) || (c < W - 1 && gradArr[4 * (i + 1) + 2]) || (r > 0 && gradArr[4 * (i - W) + 2]) || (r < H - 1 && gradArr[4 * (i + W) + 2])) q.push(i); }
+      else if (r === 0 || c === 0 || r === H - 1 || c === W - 1) { vis[i] = 1; q.push(i); }
+    }
+    while (q.n) {
+      const i = q.pop();
+      for (const j of vecinos(i, v4)) {
+        if (j < 0 || vis[j] || !gradArr[4 * j + 2]) continue;
+        vis[j] = 1; if (zEf[j] < zEf[i] + 0.001) zEf[j] = zEf[i] + 0.001; q.push(j);
+      }
+    }
+  }
+
     hidro.setTerreno(zEf);
   }
 

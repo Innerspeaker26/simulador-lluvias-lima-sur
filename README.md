@@ -81,7 +81,7 @@ El resultado completo está en `docs/data/lima-sur/lluvia.json` (clave `sonics`)
 
 ## Prueba: llovizna del 4–5 nov 2026, a las 14 h simuladas
 
-Con infiltración de 0,5 mm/h, al final de las 14 h de llovizna se obtuvo esto en toda la escena:
+Con infiltración de 0,5 mm/h, al final de las 14 h de llovizna se obtuvo esto en toda la escena. Son cifras anteriores a tratar las manzanas como techos (ver más abajo); con ese cambio el agua se concentra más en las calles.
 - 155 ha con más de 10 cm de agua y 11 ha con más de 50 cm.
 - 62 km de calles con más de 10 cm y 12 km con más de 30 cm.
 
@@ -112,7 +112,28 @@ pip install -r python/requirements.txt
 python python/preparar_escena.py lima-sur
 python python/preparar_lluvia_lima.py
 python python/manzanas_desde_gpkg.py <ruta>/manzanas_inei_2025.gpkg lima-sur
+python python/techos_manzanas.py lima-sur                            # manzanas como techos (después de las manzanas y calles)
 python python/cenepred_capas.py <ruta>/manzanas_inei_2025.gpkg      # capas del CENEPRED desde python/fuentes_cenepred/
+```
+
+## Manzanas como techos
+
+Las huellas de edificaciones de Overture cubren en promedio solo el 27 % de cada manzana del INEI en Lima Sur, y un tercio de las celdas de manzana no tiene ninguna. Con el umbral del visor (celda bloqueada si al menos el 60 % está construida), casi todas las manzanas quedaban como suelo abierto y la lluvia se empozaba dentro de ellas: el 43 % de las celdas con agua caía dentro de una manzana.
+
+`python/techos_manzanas.py` corrige `cobertura.u8`:
+- Cada celda de 15 m que cae al menos en un 50 % dentro de una manzana pasa a ser techo: un obstáculo impermeable, como las edificaciones del modelo 3D.
+- Las celdas que cruza el eje de una vía principal, secundaria o local quedan abiertas, para que el agua corra por calles y avenidas.
+- Los patios y huecos de hasta 100 celdas encerrados entre techos también pasan a techo.
+- La cobertura original de Overture se guarda en `python/cache/` y el script parte siempre de ella.
+
+En el visor, `app.js` hace dos ajustes más al relieve que usa el modelo de agua (no al que se dibuja):
+- `drenarTechos()` rellena las hondonadas del relieve bajo los techos, así que la lluvia que cae sobre una manzana escurre hacia la calle y no queda retenida encima.
+- `acondicionarCalles()` quita los baches de las calles. Con las manzanas como muros, cada calle es un canal de una celda, y cada hondonada de GEM-15 (relieve de 15 m, con ruido de decenas de centímetros) atrapaba el agua: unas 27 000 depresiones guardaban cerca del 40 % de la llovizna. Se rellenan las de hasta 0,5 m de profundidad, las de hasta 4 celdas a cualquier profundidad (muescas entre manzanas cerradas por techos en tres lados) y las urbanas a cualquier profundidad: aquellas en que al menos la mitad de las celdas toca un techo, como la hondonada de 4,9 m que forman las calles del Sector 1 de VES. Se conservan el bypass y los bajos hondos en terreno abierto (cerros, canteras, arenales).
+
+Con estos cambios, el bypass Pachacútec recibe solo el agua del óvalo y de la propia avenida: la Av. 26 de Noviembre sube hacia el puente y el agua que baja de los cerros se desvía por las calles del lado este, sin entrar a la trinchera. Antes llegaba cruzando las manzanas.
+
+```bash
+python python/techos_manzanas.py lima-sur
 ```
 
 ## Edificaciones en binario
