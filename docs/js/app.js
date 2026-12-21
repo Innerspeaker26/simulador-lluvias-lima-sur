@@ -34,9 +34,7 @@ async function cargar() {
   const meta = await (await fetch(base + 'escena.json')).json();
   carga('Cargando relieve GEM-15…');
   const [dtmB, aguaB, cobB] = await Promise.all([bin(base + 'dtm.u16'), bin(base + 'agua.u8'), bin(base + 'cobertura.u8')]);
-  carga(`Cargando ${fmt(meta.n_edificios)} edificaciones…`);
-  // binario con los techos ya triangulados (python/edificios_bin.py): menos peso y nada que calcular al abrir
-  const edif = meta.n_edificios ? await bin(base + 'edificios.bin') : null;
+  // las edificaciones (edificios.bin, ~10 MB) ya no se esperan aquí: se bajan al acercar la cámara (ver pedirEdificios)
   carga('Cargando calles…');
   const calles = await fetch(base + 'calles.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const lluvia = await fetch(base + 'lluvia.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -46,7 +44,7 @@ async function cargar() {
   carga('Cargando imagen Sentinel-2…');
   const img = new Image();
   await new Promise((ok, mal) => { img.onload = ok; img.onerror = () => mal(new Error('textura.jpg')); img.src = base + 'textura.jpg'; });
-  return { meta, dtmB, aguaB, cobB, edif, img, calles, lluvia, bypass };
+  return { meta, dtmB, aguaB, cobB, img, calles, lluvia, bypass };
 }
 
 function poblarCiudades() {
@@ -70,7 +68,7 @@ async function main() {
       `y genera los datos con python/preparar_escena.py ${ciudad}.`);
     throw e;
   }
-  const { meta, dtmB, aguaB, cobB, edif, img } = datos;
+  const { meta, dtmB, aguaB, cobB, img } = datos;
   const params = new URLSearchParams(location.search);
   const W = meta.W, H = meta.H, C = meta.celda, Wm = W * C, Hm = H * C, N = W * H;
 
@@ -89,9 +87,9 @@ async function main() {
   const u16 = new Uint16Array(dtmB), z = new Float32Array(N);
   for (let i = 0; i < N; i++) z[i] = u16[i] * meta.dtm.step - meta.dtm.off;
   const agua = new Uint8Array(aguaB), cob = new Uint8Array(cobB);
-  const enBypass = new Uint8Array(N);
   // bypass en valle: la calzada de la vía de abajo toma el perfil grabado (son vía, no vivienda) y los muros
   // de contención a sus costados suben al menos hasta el borde del valle
+  const enBypass = new Uint8Array(N);
   for (const b of (datos.bypass && datos.bypass.bypass) || []) {
     for (const [i, v] of b.celdas) { z[i] = v; cob[i] = 0; enBypass[i] = 1; }
     for (const [i, v] of b.muros || []) if (v > z[i]) z[i] = v;
@@ -157,9 +155,11 @@ async function main() {
       const i = r * W + c;
       gradArr[4 * i] = (tmp[r * W + Math.min(c + 1, W - 1)] - tmp[r * W + Math.max(c - 1, 0)]) / (2 * C);
       gradArr[4 * i + 1] = (tmp[Math.min(r + 1, H - 1) * W + c] - tmp[Math.max(r - 1, 0) * W + c]) / (2 * C);
-    if (on) { acondicionarCalles(); drenarTechos(); }
     }
     gradTex.needsUpdate = true;
+    if (on) { acondicionarCalles(); drenarTechos(); }
+    hidro.setTerreno(zEf);
+  }
   // Cola de prioridad (montículo binario) sobre zEf, para los rellenos de depresiones.
   function monticulo() {
     const heap = new Int32Array(N); let n = 0;
@@ -223,8 +223,6 @@ async function main() {
     }
   }
 
-    hidro.setTerreno(zEf);
-  }
 
   // Entrada del río: componente de "agua" (huecos de GEM-15) que cruza el dominio;
   // se inyecta el caudal en sus celdas de borde más altas (aguas arriba).
@@ -344,11 +342,28 @@ async function main() {
   // Edificaciones: anillo inferior + anillo superior compartidos; normales planas en el
   // fragment shader (derivadas), así cada vivienda usa sólo 2·n vértices.
   // -------------------------------------------------------------------------
-  const UB = { uExag: U.uExag, uHE: { value: 1 }, uSol: U.uSol, uNiebla: U.uNiebla, uNieblaD: U.uNieblaD, uLuz: U.uLuz };
+  // Para aligerar la vista 3D: edificios.bin se descarga recién cuando la cámara baja de ED_PEDIR m, se arma en
+  // tramos cortos (sin congelar la página) y las viviendas solo se dibujan por debajo de ED_VER m; al cruzar el
+  // umbral crecen desde el suelo o se hunden (uCrece). Ocultarlas no cambia la simulación: el agua choca con
+  // cobertura.u8, no con esta malla.
+  const ED_PEDIR = 8000, ED_VER = 4000, ED_OCULTAR = 4800;      // m de la cámara al punto mirado
+  const UB = { uExag: U.uExag, uHE: { value: 1 }, uCrece: { value: 0 }, uSol: U.uSol, uNiebla: U.uNiebla, uNieblaD: U.uNieblaD, uLuz: U.uLuz };
+  const ED = { estado: meta.n_edificios ? 'nada' : 'sin', f: 0, cerca: false };
   let edificios = null;
-  if (edif) {
-    carga('Construyendo edificaciones 3D…');
-    await new Promise((r) => setTimeout(r, 0));
+  const avisoBld = (t) => { const e = $('eBld'); if (e) e.textContent = t ?? (meta.n_edificios ? `Aparecen al acercarte a menos de ${fmt(ED_VER / 1000)} km.` : ''); };
+  avisoBld();
+  async function pedirEdificios() {
+    ED.estado = 'bajando'; avisoBld('Cargando edificaciones…');
+    try {
+      const edif = await bin(base + 'edificios.bin');
+      avisoBld('Armando edificaciones 3D…');
+      await construirEdificios(edif);
+      ED.estado = 'listo'; avisoBld();
+    } catch (e) {
+      ED.estado = 'error'; avisoBld('No se pudieron cargar las edificaciones.'); console.warn(e);
+    }
+  }
+  async function construirEdificios(edif) {
     // edificios.bin: cabecera 'EDF1' nB nV nI · Int32 primer vértice (Δ con la anterior, dm) · Int16 demás
     // vértices (Δ con el anterior, dm) · Uint16 altura (dm) · Uint8 n.º de vértices · Uint8 techos (índices locales)
     const [nB, nV, nI] = new Uint32Array(edif, 4, 3);
@@ -361,8 +376,9 @@ async function main() {
     const nv = 2 * nV;
     const pos = new Float32Array(nv * 3), aH = new Float32Array(nv), aHB = new Float32Array(nv), idx = new Uint32Array(nI + 6 * nV);
     const xs = new Float32Array(256), yn = new Float32Array(256), gs = new Float32Array(256);
-    let v = 0, k = 0, r = 0, t = 0, px = 0, py = 0;
+    let v = 0, k = 0, r = 0, t = 0, px = 0, py = 0, t0 = performance.now();
     for (let i = 0; i < nB; i++) {
+      if ((i & 2047) === 0 && performance.now() - t0 > 12) { await new Promise((ok) => setTimeout(ok, 0)); t0 = performance.now(); }
       const n = ns[i], h = alt[i] / 10, v0 = v;
       px += d0[2 * i]; py += d0[2 * i + 1];
       let qx = px, qy = py, gmax = -1e9;
@@ -390,10 +406,10 @@ async function main() {
     const m = new THREE.ShaderMaterial({
       uniforms: UB, side: THREE.DoubleSide,
       vertexShader: /* glsl */`
-        attribute float aH; attribute float aHB; uniform float uExag, uHE;
+        attribute float aH; attribute float aHB; uniform float uExag, uHE, uCrece;
         varying vec3 vW; varying float vHB;
         void main(){
-          vec3 p = vec3(position.x, position.y*uExag + aH*uHE, position.z);
+          vec3 p = vec3(position.x, position.y*uExag + aH*uHE*uCrece, position.z);
           vW = p; vHB = aHB;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }`,
@@ -414,6 +430,7 @@ async function main() {
     });
     edificios = new THREE.Mesh(g, m);
     edificios.frustumCulled = false;
+    edificios.visible = false;
     scene.add(edificios);
   }
 
@@ -502,7 +519,7 @@ async function main() {
   slider('rDens', 'oDens', (v) => `${fmt(v / 1000)} mil`, (v) => { escorrentia.cuantas = v; });
   slider('rTrail', 'oTrail', (v) => `${v.toFixed(1)} s`, (v) => { escorrentia.estelaS = v; });
   slider('rExag', 'oExag', (v) => `${v.toFixed(1)}×`, (v) => { U.uExag.value = v; });
-  slider('rBld', 'oBld', (v) => `${v.toFixed(1)}×`, (v) => { UB.uHE.value = v; if (edificios) edificios.visible = v > 0 && $('cBld').checked; });
+  slider('rBld', 'oBld', (v) => `${v.toFixed(1)}×`, (v) => { UB.uHE.value = v; });
 
   // ---- Escenarios de lluvia (IDF de SENAMHI, PISCOp o libre) --------------------------
   function armarEscenario() {
@@ -537,7 +554,6 @@ async function main() {
   $('cObs').addEventListener('change', (e) => aplicarObstaculos(e.target.checked));
   $('cWater').addEventListener('change', (e) => { U.uVerAgua.value = e.target.checked ? 1 : 0; });
   $('cTraz').addEventListener('change', (e) => { U.uVerTrz.value = e.target.checked ? 1 : 0; });
-  $('cBld').addEventListener('change', (e) => { if (edificios) edificios.visible = e.target.checked && UB.uHE.value > 0; });
   $('cLluvia3d').addEventListener('change', (e) => { S.lluvia3d = e.target.checked; });
   document.querySelectorAll('[data-mapa]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-mapa]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
@@ -984,6 +1000,15 @@ async function main() {
     controls.update();
     const dist = camera.position.distanceTo(controls.target), near = Math.max(8, dist * 0.02);
     if (Math.abs(near - camera.near) / camera.near > 0.1) { camera.near = near; camera.updateProjectionMatrix(); }
+    // edificaciones según el zoom: se piden al acercarse y crecen o se hunden en ~0,6 s al cruzar el umbral
+    if (ED.estado === 'nada' && dist < ED_PEDIR) pedirEdificios();
+    ED.cerca = dist < (ED.cerca ? ED_OCULTAR : ED_VER);
+    if (edificios) {
+      const meta1 = ED.cerca && $('cBld').checked && UB.uHE.value > 0 ? 1 : 0;
+      ED.f = meta1 ? Math.min(1, ED.f + dt / 0.6) : Math.max(0, ED.f - dt / 0.4);
+      UB.uCrece.value = ED.f * ED.f * (3 - 2 * ED.f);
+      edificios.visible = ED.f > 0.01;
+    }
     pines.posicionar();
     if (etiquetas) etiquetas.actualizar(dt);
     renderer.render(scene, camera);

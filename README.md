@@ -140,6 +140,8 @@ python python/techos_manzanas.py lima-sur
 
 Las 295 819 edificaciones se guardan en `docs/data/lima-sur/edificios.bin` con los techos ya triangulados (`python/edificios_bin.py`; `preparar_escena.py` lo escribe directamente). Frente al antiguo `edificios.json` pesa 4,3 MB comprimido en vez de 7,2 MB, y el navegador no tiene que leer 22 MB de JSON ni triangular los polígonos: en Chrome el visor queda listo en unos 2,7 s en vez de 6,3 s (medido en local).
 
+El visor ya no espera ese archivo al abrir. Lo descarga recién cuando la cámara se acerca a menos de 8 km del punto mirado, y lo arma por tramos para no congelar la página. Las viviendas solo se dibujan por debajo de 4 km: crecen desde el suelo al acercarse y se hunden al alejarse más de 4,8 km. Así la vista general es más liviana y quien no se acerca no descarga los 10 MB. La simulación no cambia, porque el agua choca con `cobertura.u8` y no con esta malla.
+
 ## Pasos a desnivel grabados en el terreno
 
 El GEM-15 de 15 m promedia la zanja de un bypass con sus muros y veredas, así que el agua no se junta ahí. `python/grabar_bypass.py` graba cada bypass como un valle cerrado y guarda las celdas en `docs/data/lima-sur/bypass_grabado.json`. El visor lo aplica al cargar y dibuja encima el puente (tablero, barandas y columnas), solo visual: el modelo hidráulico no lo ve y el agua pasa por debajo. Con `?bypass=0` se usa el terreno original, sin puentes.
