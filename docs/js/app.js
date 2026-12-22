@@ -34,6 +34,8 @@ async function cargar() {
   const meta = await (await fetch(base + 'escena.json')).json();
   carga('Cargando relieve GEM-15…');
   const [dtmB, aguaB, cobB] = await Promise.all([bin(base + 'dtm.u16'), bin(base + 'agua.u8'), bin(base + 'cobertura.u8')]);
+  // parques (1) y cruces de avenidas (2) de python/parques_cruces.py; opcional
+  const zonasB = await fetch(base + 'zonas.u8').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
   // las edificaciones (edificios.bin, ~10 MB) ya no se esperan aquí: se bajan al acercar la cámara (ver pedirEdificios)
   carga('Cargando calles…');
   const calles = await fetch(base + 'calles.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -44,7 +46,7 @@ async function cargar() {
   carga('Cargando imagen Sentinel-2…');
   const img = new Image();
   await new Promise((ok, mal) => { img.onload = ok; img.onerror = () => mal(new Error('textura.jpg')); img.src = base + 'textura.jpg'; });
-  return { meta, dtmB, aguaB, cobB, img, calles, lluvia, bypass };
+  return { meta, dtmB, aguaB, cobB, zonasB, img, calles, lluvia, bypass };
 }
 
 function poblarCiudades() {
@@ -87,6 +89,7 @@ async function main() {
   const u16 = new Uint16Array(dtmB), z = new Float32Array(N);
   for (let i = 0; i < N; i++) z[i] = u16[i] * meta.dtm.step - meta.dtm.off;
   const agua = new Uint8Array(aguaB), cob = new Uint8Array(cobB);
+  const zonas = datos.zonasB && datos.zonasB.byteLength === N ? new Uint8Array(datos.zonasB) : new Uint8Array(N);
   // bypass en valle: la calzada de la vía de abajo toma el perfil grabado (son vía, no vivienda) y los muros
   // de contención a sus costados suben al menos hasta el borde del valle
   const enBypass = new Uint8Array(N);
@@ -161,9 +164,9 @@ async function main() {
     hidro.setTerreno(zEf);
   }
   // Cola de prioridad (montículo binario) sobre zEf, para los rellenos de depresiones.
-  function monticulo() {
+  function monticulo(zq = zEf) {
     const heap = new Int32Array(N); let n = 0;
-    const menor = (a, b) => zEf[heap[a]] < zEf[heap[b]];
+    const menor = (a, b) => zq[heap[a]] < zq[heap[b]];
     return {
       get n() { return n; },
       push(i) { let k = n++; heap[k] = i; while (k) { const p = (k - 1) >> 1; if (!menor(k, p)) break; [heap[k], heap[p]] = [heap[p], heap[k]]; k = p; } },
@@ -176,11 +179,33 @@ async function main() {
   // celdas abiertas de hasta POZO_MAX de profundidad, las de hasta POZO_CELDAS celdas a cualquier profundidad
   // (muescas entre manzanas cerradas por techos en tres lados) y las urbanas a cualquier profundidad (al menos la
   // mitad de sus celdas junto a un techo: calles encerradas entre manzanas, como la del Sector 1 de VES).
-  // Quedan el bypass y los bajos hondos en terreno abierto (cerros, canteras, arenales).
-  const POZO_MAX = 0.5, POZO_CELDAS = 4, POZO_URBANO = 0.5;
+  // Quedan el bypass, los bajos hondos en terreno abierto (cerros, canteras, arenales) y, a cualquier profundidad,
+  // las hondonadas cuyo punto más bajo está en un cruce de avenidas o en un parque (zonas.u8) y que existen en el
+  // suelo desnudo (sin contar los techos) con al menos POZO_SUELO de hondura: ahí manda el desnivel del suelo.
+  // Se conserva solo esa hondura: si los techos de alrededor cierran la salida natural, el fondo se levanta para
+  // que la poza no sea más honda que el hoyo del suelo.
+  // Un parque en ladera con manzanas cuesta abajo queda «encajonado» por los techos, pero no es un hoyo del
+  // suelo: ese se rellena como un bache de calle.
+  const POZO_MAX = 0.5, POZO_CELDAS = 4, POZO_URBANO = 0.5, POZO_SUELO = 0.1;
   const juntoTecho = (i) => { for (const j of vecinos(i, v4b)) if (j >= 0 && gradArr[4 * j + 2]) return 1; return 0; };
   const v4b = [0, 0, 0, 0];
+  // Relleno de depresiones del suelo desnudo (relieve sin techos), sembrado desde el mar y los bordes.
+  function rellenoSuelo() {
+    const G = new Float32Array(N), vis = new Uint8Array(N), q = monticulo(G), v4 = [0, 0, 0, 0];
+    for (let i = 0; i < N; i++) G[i] = zEf[i] - (gradArr[4 * i + 2] ? ALTO_OBST : 0);
+    for (let i = 0; i < N; i++) {
+      const r = (i / W) | 0, c = i - r * W;
+      if ((agua[i] && z[i] < 1.5) || r === 0 || c === 0 || r === H - 1 || c === W - 1) { vis[i] = 1; q.push(i); }
+    }
+    while (q.n) {
+      const i = q.pop();
+      for (const j of vecinos(i, v4)) { if (j < 0 || vis[j]) continue; vis[j] = 1; if (G[j] < G[i]) G[j] = G[i]; q.push(j); }
+    }
+    for (let i = 0; i < N; i++) G[i] -= zEf[i] - (gradArr[4 * i + 2] ? ALTO_OBST : 0);   // hondura en el suelo desnudo
+    return G;
+  }
   function acondicionarCalles() {
+    const hondSuelo = rellenoSuelo();
     const F = Float32Array.from(zEf), vis = new Uint8Array(N), q = monticulo(), v4 = [0, 0, 0, 0];
     const zz = zEf; // el montículo compara zEf: se rellena sobre una copia y se restaura
     for (let i = 0; i < N; i++) {
@@ -192,17 +217,21 @@ async function main() {
       for (const j of vecinos(i, v4)) { if (j < 0 || vis[j]) continue; vis[j] = 1; if (zz[j] < zz[i]) zz[j] = zz[i]; q.push(j); }
     }
     // zEf quedó relleno; F guarda el original. Por depresión (celdas abiertas conectadas con relleno > 0):
-    const lab = new Int32Array(N).fill(-1), cola = new Int32Array(N);
+    const lab = new Int32Array(N).fill(-1), cola = new Int32Array(N), conservadas = [0, 0, 0];
     for (let s0 = 0; s0 < N; s0++) {
       if (lab[s0] >= 0 || gradArr[4 * s0 + 2] || zz[s0] - F[s0] <= 1e-4) continue;
-      let ini = 0, fin = 0, prof = 0, bp = 0, urb = 0; cola[fin++] = s0; lab[s0] = s0;
+      let ini = 0, fin = 0, prof = 0, hondo = s0, bp = 0, urb = 0; cola[fin++] = s0; lab[s0] = s0;
       while (ini < fin) {
-        const i = cola[ini++]; prof = Math.max(prof, zz[i] - F[i]); bp |= enBypass[i]; urb += juntoTecho(i);
+        const i = cola[ini++]; if (zz[i] - F[i] > prof) { prof = zz[i] - F[i]; hondo = i; } bp |= enBypass[i]; urb += juntoTecho(i);
         for (const j of vecinos(i, v4)) if (j >= 0 && lab[j] < 0 && !gradArr[4 * j + 2] && zz[j] - F[j] > 1e-4) { lab[j] = s0; cola[fin++] = j; }
       }
+      const porRelieve = zonas[hondo] > 0 && hondSuelo[hondo] >= POZO_SUELO;   // fondo en un cruce o parque, hoyo real del suelo
+      if (porRelieve) { conservadas[zonas[hondo]]++; }
       if ((prof > POZO_MAX && fin > POZO_CELDAS && urb < POZO_URBANO * fin) || bp) for (let k = 0; k < fin; k++) zz[cola[k]] = F[cola[k]];   // bajo real: se deja
+      else if (porRelieve) for (let k = 0; k < fin; k++) { const i = cola[k]; zz[i] = Math.max(F[i], zz[i] - hondSuelo[i]); }   // solo la hondura del suelo
     }
     for (let i = 0; i < N; i++) if (gradArr[4 * i + 2]) zz[i] = F[i];                      // techos: los drena drenarTechos
+    window.__hondonadas = { parques: conservadas[1], cruces: conservadas[2] };
   }
   // Techos sin charcos: los obstáculos siguen el relieve (z + 8 m), así que una hondonada del terreno dentro de una
   // manzana dejaba agua retenida sobre el «techo». Relleno de depresiones (priority-flood) solo en celdas de techo,

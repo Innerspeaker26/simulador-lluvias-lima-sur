@@ -124,6 +124,7 @@ Las huellas de edificaciones de Overture cubren en promedio solo el 27 % de cada
 - Cada celda de 15 m que cae al menos en un 50 % dentro de una manzana pasa a ser techo: un obstáculo impermeable, como las edificaciones del modelo 3D.
 - Las celdas que cruza el eje de una vía principal, secundaria o local quedan abiertas, para que el agua corra por calles y avenidas.
 - Los patios y huecos de hasta 100 celdas encerrados entre techos también pasan a techo.
+- Los parques y áreas verdes nunca pasan a techo, aunque estén dentro de una manzana del INEI (el INEI registra la mayoría de parques, plazas y losas como manzanas). Quedan como suelo abierto: absorben lluvia y juntan agua si están más bajos que su entorno. Salen de `zonas.u8` (ver abajo). La excepción son los parques que en la rejilla de 15 m quedan totalmente encerrados entre techos, sin una celda de calle al lado: siguen la regla de los huecos, porque si no serían pozos sin salida entre muros de 8 m que juntan el agua de toda la manzana.
 - La cobertura original de Overture se guarda en `python/cache/` y el script parte siempre de ella.
 
 En el visor, `app.js` hace dos ajustes más al relieve que usa el modelo de agua (no al que se dibuja):
@@ -132,7 +133,20 @@ En el visor, `app.js` hace dos ajustes más al relieve que usa el modelo de agua
 
 Con estos cambios, el bypass Pachacútec recibe solo el agua del óvalo y de la propia avenida: la Av. 26 de Noviembre sube hacia el puente y el agua que baja de los cerros se desvía por las calles del lado este, sin entrar a la trinchera. Antes llegaba cruzando las manzanas.
 
+### Parques y cruces de avenidas
+
+`python/parques_cruces.py` escribe `docs/data/lima-sur/zonas.u8`, una rejilla con dos marcas:
+- **1 = parque o área verde.** Son los polígonos de Overture Maps 2026-11-18 (base/land_use) de clase parque, césped, cancha, jardín, juegos infantiles, pista o área recreativa: 4 584 polígonos, 848 ha. Se marca una celda cuando al menos la mitad cae dentro. Los cementerios y colegios no se incluyen. Las losas deportivas de concreto quedan como suelo que absorbe, lo que sobrestima un poco su infiltración.
+- **2 = cruce de avenidas.** Son las celdas a menos de 20 m de donde se cruzan dos avenidas de nombre distinto (vías principales o secundarias, o con nombre «Avenida»): 2 613 cruces.
+
+`acondicionarCalles()` no rellena una hondonada si su punto más bajo está en un cruce de avenidas o en un parque y además es un hoyo del suelo desnudo, sin contar los techos, de al menos 10 cm. Ahí manda el desnivel del suelo, a cualquier profundidad. Las demás se rellenan como cualquier bache de calle:
+- las que solo rozan el cruce y tienen el fondo calle abajo;
+- las de parques en ladera que quedan «encajonados» porque las manzanas de abajo son muros de 8 m, aunque el suelo siga bajando.
+
+Una hondonada conservada guarda solo la hondura del suelo desnudo. Si las manzanas de alrededor (muros de 8 m) le cierran la salida natural, el fondo se levanta lo necesario, para que la poza no sea más honda que el hoyo del suelo. En Lima Sur se conservan así 80 hondonadas en cruces de avenidas y 356 en parques.
+
 ```bash
+python python/parques_cruces.py lima-sur     # consulta Overture la primera vez (guarda python/cache/parques_lima-sur.geojson)
 python python/techos_manzanas.py lima-sur
 ```
 

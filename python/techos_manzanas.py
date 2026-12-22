@@ -10,10 +10,13 @@ obstáculo impermeable, como las edificaciones del modelo 3D), y la lluvia que c
 Las celdas que cruza el eje de una vía (principal, secundaria o local) se dejan abiertas aunque estén dentro de
 una manzana, para que el agua siga corriendo por calles y avenidas (las calles de 6-10 m no llenan una celda).
 Los huecos pequeños que quedan encerrados entre techos (patios) también pasan a techo.
+Los parques y áreas verdes (zonas.u8 = 1, de parques_cruces.py) no pasan a techo: quedan como suelo abierto,
+absorben lluvia y pueden juntar agua si están más bajos que las calles. La excepción son los que quedan totalmente
+encerrados entre techos en la rejilla de 15 m (sin ninguna celda de calle alrededor), que siguen la regla de los huecos.
 
     python python/techos_manzanas.py lima-sur
 
-Lee docs/data/<ciudad>/{escena.json, manzanas.bin, calles.json} y la cobertura de edificaciones original
+Lee docs/data/<ciudad>/{escena.json, manzanas.bin, calles.json, zonas.u8} y la cobertura de edificaciones original
 (guardada la primera vez en python/cache/cobertura_edificios_<ciudad>.u8) y reescribe docs/data/<ciudad>/cobertura.u8.
 """
 import json, shutil, sys
@@ -57,7 +60,9 @@ def main(ciudad):
         dv.line(list(zip(xy[:, 0] / C * K, (H * C - xy[:, 1]) / C * K)), fill=1, width=2)
     calle = np.asarray(vias, np.uint8).reshape(H, K, W, K).max(axis=(1, 3)) > 0
 
-    techo = (frac >= FRAC_MANZANA) & ~calle
+    zf = datos / "zonas.u8"
+    parque = (np.frombuffer(zf.read_bytes(), np.uint8).reshape(H, W) == 1) if zf.exists() else np.zeros((H, W), bool)
+    techo = (frac >= FRAC_MANZANA) & ~calle & ~parque
     nueva = cob.copy()
     nueva[techo] = 255
     nueva[calle & (nueva >= UMBRAL_OBST)] = UMBRAL_OBST - 1                   # el eje de la vía siempre pasa
@@ -68,7 +73,7 @@ def main(ciudad):
     tam = np.bincount(lab.ravel())
     borde = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])
     chico = tam <= MAX_HUECO; chico[0] = False; chico[borde] = False
-    huecos = chico[lab]
+    huecos = chico[lab]          # incluye parques encerrados: sin salida a una calle serían pozos entre muros de 8 m
     nueva[huecos] = 255
     (datos / "cobertura.u8").write_bytes(nueva.tobytes())
 
@@ -77,6 +82,7 @@ def main(ciudad):
     print(f"{ciudad}: celdas obstáculo {antes:,} -> {despues:,} ({despues / (W * H):.0%} de la escena)")
     print(f"  celdas mayormente en manzana: {dentro.sum():,}; quedan abiertas por una vía: {(dentro & calle).sum():,}")
     print(f"  celdas de vía: {calle.sum():,}; huecos encerrados convertidos en techo: {huecos.sum():,}")
+    print(f"  celdas de parque o área verde dentro de manzanas que quedan abiertas: {(parque & (frac >= FRAC_MANZANA) & (nueva < UMBRAL_OBST)).sum():,}")
 
 
 if __name__ == "__main__":
